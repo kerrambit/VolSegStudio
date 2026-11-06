@@ -74,7 +74,7 @@ const SUPPORTED_ASSETS: Record<string, AssetDefinition> = {
             exportProcessing: {
                 volumeDownsamplingStrategy: "nearest", // // TODO: until volsegtools crashed on non-nearest strategy, otherwise tricubic
                 segmentationDownsamplingStrategy: "nearest",
-                resolution: "high",
+                resolution: "low", // TODO: nearest high now crashes, use low temporarily
             },
         },
     },

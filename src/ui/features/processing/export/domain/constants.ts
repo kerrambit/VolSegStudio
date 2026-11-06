@@ -12,4 +12,4 @@ export const DEFAULT_EXPORT_DOWNSAMPLING_STRATEGY: DownsamplingStrategy = "neare
 export const DEFAULT_EXPORT_SEGMENTATION_DOWNSAMPLING_STRATEGY: DownsamplingStrategy =
     "nearest";
 
-export const DEFAULT_EXPORT_RESOLUTION_LEVEL: ResolutionLevel = "high";
+export const DEFAULT_EXPORT_RESOLUTION_LEVEL: ResolutionLevel = "low"; // TODO: nearest high now crashes, use low temporarily
