@@ -519,7 +519,17 @@ export function useViews({
     };
 
     const handleSelectActiveView = async (index: number, view: ViewMetadata) => {
-        await applySnapshotByIndex(index);
+        const result = await applySnapshotByIndex(index);
+        if (!result.success) {
+            pushErrorNotification(
+                `The view cannot be selected, because it contains invalid state! Details: "${result.error.message}".`,
+            );
+            loggerUi.error(
+                `View <${view.id}> cannot be selected, because it contains invalid state! Details: <${result.error.message}>.`,
+            );
+            return;
+        }
+
         if (isBuilderOpen && onOpenBuilder) {
             onOpenBuilder(view.key);
         }

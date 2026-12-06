@@ -297,6 +297,7 @@ export function getCurrentSnapshotIndex(): number {
     return 0;
 }
 
+// TODO: this function is good as we can catch errors in Molstar, however note we use this function when manually clicking on our component such as Select view, when we do it via Molstar UI, no errors are shown
 /**
  * Tells Molstar's snapshot manager which snapshot it should render by its index.
  * @param index index of the snapshot
