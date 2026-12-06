@@ -91,7 +91,12 @@ export function AssetBuilderCard({
 
     // Store active tab.
     const [activeTab, setActiveTab] = useState<TabType>(() => {
-        const tabFromDefinition = getPrioritizedRenderStrategy(asset.extension); // We can ignore if extension is "unknown" here as we won't even allow user to expand the card.
+        const tabFromDefinition = getPrioritizedRenderStrategy(
+            asset.extension,
+            asset.type === "Volume" || asset.type === "Segmentation"
+                ? "volume"
+                : "structure",
+        ); // We can ignore if extension is "unknown" here as we won't even allow user to expand the card.
         return tabFromDefinition;
     });
 

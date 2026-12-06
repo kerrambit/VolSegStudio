@@ -217,11 +217,17 @@ export function getParser(extension: string): ParserType | undefined {
     return config?.parser;
 }
 
-export function getPrioritizedRenderStrategy(extension: string) {
+export function getPrioritizedRenderStrategy(
+    extension: string,
+    prioritizedIfBoth?: "volume" | "structure",
+) {
     const config = getAssetConfig(extension);
 
     if (config) {
         if (config.renderStrategy === "both") {
+            if (prioritizedIfBoth) {
+                return prioritizedIfBoth;
+            }
             return "structure";
         }
         return config.renderStrategy;
