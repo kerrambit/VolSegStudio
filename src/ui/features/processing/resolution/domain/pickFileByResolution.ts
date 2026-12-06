@@ -17,20 +17,20 @@ function parseResolutionIndex(filename: string): number | undefined {
 }
 
 /**
- * Picks the file whose resolution index is closest to the wanted resolution
- * and returns its position in `files`.
- * The target is clamped to the highest available index. If no file has a
- * resolution in its name, index `0` is returned.
- * @param files candidate files (must have a `name`)
+ * Picks all files whose resolution index is closest to the wanted resolution
+ * and returns their positions in `files`.
+ * The targets are clamped to the highest available index. If no file has a
+ * resolution in its name, `undefined` is returned.
+ * @param files candidate files (must have a `name` property)
  * @param resolution wanted resolution
- * @returns index of the chosen file in `files`, or `-1` if `files` is empty
+ * @returns indices of the chosen file in `files`, or `undefined` if `files` is empty or no file has a resolution in its name
  */
-export function pickFileIndexByResolution<T extends { name: string }>(
+export function pickFilesIndicesByResolution<T extends { name: string }>(
     files: T[],
     resolution: ResolutionLevel,
-): number {
+): number[] | undefined {
     if (files.length === 0) {
-        return -1;
+        return undefined;
     }
 
     const withResolution = files
@@ -41,7 +41,7 @@ export function pickFileIndexByResolution<T extends { name: string }>(
         );
 
     if (withResolution.length === 0) {
-        return 0;
+        return undefined;
     }
 
     const clampedIndex = Math.min(
@@ -49,23 +49,29 @@ export function pickFileIndexByResolution<T extends { name: string }>(
         Math.max(...withResolution.map((entry) => entry.resolution)),
     );
 
-    return withResolution.reduce((best, current) =>
-        Math.abs(current.resolution - clampedIndex) <
-        Math.abs(best.resolution - clampedIndex)
-            ? current
-            : best,
-    ).index;
+    const smallestDistance = Math.min(
+        ...withResolution.map((entry) => Math.abs(entry.resolution - clampedIndex)),
+    );
+
+    return withResolution
+        .filter((entry) => Math.abs(entry.resolution - clampedIndex) === smallestDistance)
+        .map((entry) => entry.index);
 }
 
 /**
- * Picks the file whose resolution index is closest to the wanted resolution.
+ * Picks all files whose resolution index is closest to the wanted resolution.
  * @param files candidate files (must have a `name`)
  * @param resolution wanted resolution
- * @returns the chosen file, or `undefined` if `files` is empty
+ * @returns chosen files, or `undefined` if `files` is empty
  */
-export function pickFileByResolution<T extends { name: string }>(
+export function pickFilesByResolution<T extends { name: string }>(
     files: T[],
     resolution: ResolutionLevel,
-): T | undefined {
-    return files[pickFileIndexByResolution(files, resolution)];
+): T[] | undefined {
+    const indices = pickFilesIndicesByResolution(files, resolution);
+    if (!indices) {
+        return undefined;
+    }
+
+    return indices.map((i) => files[i]);
 }
