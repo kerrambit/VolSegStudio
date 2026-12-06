@@ -4,7 +4,7 @@
  * @author Marek Eibel
  */
 
-import { Grid } from "@mantine/core";
+import { SimpleGrid } from "@mantine/core";
 import { getExtensionsOfferingProcessing } from "../../assets/domain/assetsDefinitions";
 import { PerFormatProcessingSettingsPaper } from "./PerFormatProcessingSettingsPaper";
 
@@ -13,10 +13,10 @@ export function ProcessingPerFormatSettingsContent() {
 
     // Render the component.
     return (
-        <Grid gap="md">
+        <SimpleGrid cols={{ base: 1, md: 2, lg: 3 }} spacing="md">
             {extensions.map((extension) => (
                 <PerFormatProcessingSettingsPaper key={extension} extension={extension} />
             ))}
-        </Grid>
+        </SimpleGrid>
     );
 }

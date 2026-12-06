@@ -8,6 +8,7 @@ import { Divider, Paper, Select, Stack, Text } from "@mantine/core";
 import { getAssetConfig } from "../../assets/domain/assetsDefinitions";
 import { getDownsamplingStrategyOptions } from "../../processing/downsampling/domain/DownsamplingStrategy";
 import { getResolutionLevelOptions } from "../../processing/resolution/domain/ResolutionLevel";
+import { getSerializatorTypeOptions } from "../../processing/serializator/domain/SerializatorType";
 import { useProcessingSettings } from "../hooks/useProcessingSettings";
 
 interface PerFormatProcessingSettingsPaperProps {
@@ -37,6 +38,7 @@ export function PerFormatProcessingSettingsPaper({
     const requiresProcessing = definition.requiresProcessing;
     const downsamplingMethodOptions = getDownsamplingStrategyOptions();
     const resolutionOptions = getResolutionLevelOptions();
+    const serializatorTypeOptions = getSerializatorTypeOptions();
 
     // Render the component.
     return (
@@ -58,6 +60,14 @@ export function PerFormatProcessingSettingsPaper({
                             Required processing
                         </Text>
                         <Select
+                            label="Serializator type"
+                            description="Fixed by the asset format definition."
+                            data={serializatorTypeOptions}
+                            value={entry.requireProcessing.serializatorType}
+                            allowDeselect={false}
+                            disabled
+                        />
+                        <Select
                             label="Volume downsampling method"
                             description="Applied when the file cannot be opened directly and must be processed."
                             data={downsamplingMethodOptions}
@@ -70,6 +80,7 @@ export function PerFormatProcessingSettingsPaper({
                                     value,
                                     entry.requireProcessing
                                         .segmentationDownsamplingStrategy,
+                                    entry.requireProcessing.resolution,
                                 )
                             }
                         />
@@ -87,6 +98,24 @@ export function PerFormatProcessingSettingsPaper({
                                     extension,
                                     entry.requireProcessing.volumeDownsamplingStrategy,
                                     value,
+                                    entry.requireProcessing.resolution,
+                                )
+                            }
+                        />
+                        <Select
+                            label="Resolution"
+                            description="Resolution of the asset after the required processing."
+                            data={resolutionOptions}
+                            value={entry.requireProcessing.resolution}
+                            allowDeselect={false}
+                            onChange={(value) =>
+                                value &&
+                                setPerFormatRequireProcessingDownsamplingMethod(
+                                    extension,
+                                    entry.requireProcessing.volumeDownsamplingStrategy,
+                                    entry.requireProcessing
+                                        .segmentationDownsamplingStrategy,
+                                    value,
                                 )
                             }
                         />
@@ -97,6 +126,15 @@ export function PerFormatProcessingSettingsPaper({
                 <Text fw={500} size="xl">
                     Preview processing
                 </Text>
+
+                <Select
+                    label="Serializator type"
+                    description="Fixed by the asset format definition."
+                    data={serializatorTypeOptions}
+                    value={entry.previewProcessing.serializatorType}
+                    allowDeselect={false}
+                    disabled
+                />
 
                 <Select
                     label="Volume downsampling method"
@@ -152,6 +190,15 @@ export function PerFormatProcessingSettingsPaper({
                 <Text fw={500} size="xl">
                     Export & On-Load processing
                 </Text>
+
+                <Select
+                    label="Serializator type"
+                    description="Fixed by the asset format definition."
+                    data={serializatorTypeOptions}
+                    value={entry.exportProcessing.serializatorType}
+                    allowDeselect={false}
+                    disabled
+                />
 
                 <Select
                     label="Volume downsampling method"

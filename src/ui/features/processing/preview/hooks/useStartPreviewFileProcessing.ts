@@ -38,6 +38,9 @@ export function useStartPreviewFileProcessing() {
                 file.extension,
             ).previewProcessing;
 
+            const serializer = getPerFormatProcessingSettings(file.extension)
+                .previewProcessing.serializatorType;
+
             await startFileProcessing(
                 file,
                 assetType,
@@ -46,10 +49,10 @@ export function useStartPreviewFileProcessing() {
                         previewSettings.volumeDownsamplingStrategy,
                     segmentation_downsampling_strategy:
                         previewSettings.segmentationDownsamplingStrategy,
-                    volume_serializer: "mrc",
-                    segmentation_mask_serializer: "mrc",
-                    segmentation_volume_serializer: "mrc",
-                    segmentation_mesh_serializer: "mrc",
+                    volume_serializer: serializer,
+                    segmentation_mask_serializer: serializer,
+                    segmentation_volume_serializer: serializer,
+                    segmentation_mesh_serializer: serializer,
                     bundling_approach: "null",
                 },
                 "Asset",
@@ -82,7 +85,7 @@ export function useStartPreviewFileProcessing() {
                             getFilenameWithoutExtension(
                                 outputFiles[smallestIndices[0]].name,
                             ) ?? outputFiles[smallestIndices[0]].name;
-                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).mrc`;
+                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).${serializer}`;
 
                         return [
                             {
@@ -101,7 +104,7 @@ export function useStartPreviewFileProcessing() {
                             getFilenameWithoutExtension(
                                 outputFiles[smallestIndices[i]].name,
                             ) ?? outputFiles[smallestIndices[i]].name;
-                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).mrc`;
+                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).${serializer}`;
 
                         return {
                             assetIndex: smallestIndices[i],

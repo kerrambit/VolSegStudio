@@ -10,6 +10,7 @@ import {
     type DownsamplingStrategy,
 } from "../../processing/downsampling/domain/DownsamplingStrategy";
 import { getResolutionLevelOptions } from "../../processing/resolution/domain/ResolutionLevel";
+import { getSerializatorTypeOptions } from "../../processing/serializator/domain/SerializatorType";
 import { useProcessingSettings } from "../hooks/useProcessingSettings";
 
 export function ProcessingGeneralSettingsContent() {
@@ -111,6 +112,18 @@ export function ProcessingGeneralSettingsContent() {
                                 value,
                             )
                         }
+                    />
+
+                    <Select
+                        label="Serializator type"
+                        description="Fixed default. Formats requiring a specific serialization use their own type, see Settings - Processing - Per format."
+                        data={getSerializatorTypeOptions()}
+                        value={
+                            getGlobalProcessingSettings().exportProcessing
+                                .serializatorType
+                        }
+                        allowDeselect={false}
+                        disabled
                     />
                 </Stack>
             </Paper>

@@ -124,6 +124,8 @@ export function ExportDialogueContent({
         [...volumeAssets, ...segmentationAssets].map((asset) => asset.extension),
     );
 
+    const effectiveSerializer = effectiveExportProcessing.serializatorType;
+
     // Volume and segmentation downsampling toggle states (used without advanced export options).
     // They start unchecked if the loaded setting is "null".
     const [enableVolumeDownsampling, setEnableVolumeDownsampling] = useState(
@@ -251,7 +253,7 @@ export function ExportDialogueContent({
                             <b>Embedded resolution:</b> {targetResolution}
                         </List.Item>
                         <List.Item>
-                            <b>Format:</b> <code>mrc</code>
+                            <b>Format:</b> <code>{effectiveSerializer}</code>
                         </List.Item>
                     </List>
                 </div>
@@ -274,7 +276,7 @@ export function ExportDialogueContent({
                                 : effectiveSegmentationDownsamplingStrategy}
                         </List.Item>
                         <List.Item>
-                            <b>Format:</b> <code>mrc</code>
+                            <b>Format:</b> <code>{effectiveSerializer}</code>
                         </List.Item>
                     </List>
                 </div>
@@ -353,7 +355,8 @@ export function ExportDialogueContent({
                             </List.Item>
                         )}
                         <List.Item>
-                            Segmentation sources are serialized into the "mrc" format.
+                            Segmentation sources are serialized into the "
+                            {effectiveSerializer}" format.
                         </List.Item>
                     </List>
                 </div>
@@ -857,10 +860,13 @@ export function ExportDialogueContent({
                                     effectiveVolumeDownsamplingStrategy,
                                 segmentation_downsampling_strategy:
                                     effectiveSegmentationDownsamplingStrategy,
-                                volume_serializer: "mrc" as SerializerKind,
-                                segmentation_mask_serializer: "mrc" as SerializerKind,
-                                segmentation_volume_serializer: "mrc" as SerializerKind,
-                                segmentation_mesh_serializer: "mrc" as SerializerKind,
+                                volume_serializer: effectiveSerializer as SerializerKind,
+                                segmentation_mask_serializer:
+                                    effectiveSerializer as SerializerKind,
+                                segmentation_volume_serializer:
+                                    effectiveSerializer as SerializerKind,
+                                segmentation_mesh_serializer:
+                                    effectiveSerializer as SerializerKind,
                             } as ProcessVolumeRequestWithoutFilepathsAndBundlingApproach, // TODO: code smell, we do not want to use directly api request, create facade object
                             outputPath: outputPath,
                             filename: filename?.trim() ?? "export",

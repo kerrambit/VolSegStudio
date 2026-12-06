@@ -223,6 +223,7 @@ type UserSettings = {
             requireProcessing: {
                 volumeDownsamplingStrategy: string;
                 segmentationDownsamplingStrategy: string;
+                resolution: string;
             };
             previewProcessing: {
                 volumeDownsamplingStrategy: string;
@@ -280,7 +281,7 @@ type ManagedAssetType =
 /**
  * Kind of the child asset derived from its parent managed asset.
  */
-type ManagedAssetChildKind = "Preview" | "NecessaryConversion" | "Other";
+type ManagedAssetChildKind = "Preview" | "NecessaryConversion" | "OnLoad" | "Other";
 
 /**
  * Reference to a child asset derived from a parent managed asset, e.g. a downsampled preview.

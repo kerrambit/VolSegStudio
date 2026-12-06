@@ -12,7 +12,7 @@ import { useStartFileRequiredProcessing } from "../../processing/require/hooks/u
 import type { AddLocalAssetDialogueReturnType } from "../components/AddLocalAssetDialogueContent";
 import {
     pushErrorNotification,
-    pushInfoNotification,
+    pushWarningNotification,
 } from "../../notifications/services/NotificationService";
 import { loggerUi } from "../../logger/services/UiLoggingService";
 import {
@@ -84,7 +84,7 @@ export function useAddLocalAssets() {
                     contentSizeInBytes < MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES &&
                     requiresProcessing
                 ) {
-                    pushInfoNotification(
+                    pushWarningNotification(
                         `File "${file.name}" requires processing, but its size is too small (< ${MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES_AS_STRING}) to use standart processing. Therefore, the file will be skipped.`,
                     );
                     continue;
@@ -106,6 +106,9 @@ export function useAddLocalAssets() {
 
                 // On load processing has biggest priority.
                 if (result.onLoadProcessing) {
+                    const serializer = getPerFormatProcessingSettings(file.extension)
+                        .exportProcessing.serializatorType;
+
                     await startFileProcessing(
                         file,
                         result.type === "Segmentation" ? "Segmentation" : "Volume",
@@ -116,10 +119,10 @@ export function useAddLocalAssets() {
                             segmentation_downsampling_strategy:
                                 getPerFormatProcessingSettings(file.extension)
                                     .exportProcessing.segmentationDownsamplingStrategy,
-                            volume_serializer: "mrc",
-                            segmentation_mask_serializer: "mrc",
-                            segmentation_volume_serializer: "mrc",
-                            segmentation_mesh_serializer: "mrc",
+                            volume_serializer: serializer,
+                            segmentation_mask_serializer: serializer,
+                            segmentation_volume_serializer: serializer,
+                            segmentation_mesh_serializer: serializer,
                             bundling_approach: "null",
                         },
                         "Asset",
@@ -153,9 +156,9 @@ export function useAddLocalAssets() {
                                     {
                                         assetIndex: chosenIndices[0],
                                         relativePath: result.relativePath,
-                                        name: `${originalNameWithoutExtension}.mrc`,
+                                        name: `${originalNameWithoutExtension}.${serializer}`,
                                         hidden: false,
-                                        kind: "NecessaryConversion",
+                                        kind: "OnLoad",
                                         notify: true,
                                     },
                                 ];
@@ -169,9 +172,9 @@ export function useAddLocalAssets() {
                                     relativePath: result.relativePath,
                                     name: `${originalNameWithoutExtension}_channel${
                                         channel ? channel : crypto.randomUUID()
-                                    }.mrc`,
+                                    }.${serializer}`,
                                     hidden: false,
-                                    kind: "NecessaryConversion",
+                                    kind: "OnLoad",
                                     notify: true,
                                 };
                             });

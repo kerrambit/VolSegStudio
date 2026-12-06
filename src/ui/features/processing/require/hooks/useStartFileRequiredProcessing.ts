@@ -6,7 +6,6 @@
 
 import { useCallback } from "react";
 import { pickFilesIndicesByResolution } from "../../resolution/domain/pickFileByResolution";
-import { getHighestPossibleResolution } from "../../resolution/domain/ResolutionLevel";
 import { getFilenameWithoutExtension } from "../../../../utils/fileDataUtils";
 import { useProcessingSettings } from "../../../settings/hooks/useProcessingSettings";
 import { checkRequiresProcessing } from "../../../assets/domain/assetsDefinitions";
@@ -40,6 +39,9 @@ export function useStartFileRequiredProcessing() {
                 file.extension,
             ).requireProcessing;
 
+            const serializer = getPerFormatProcessingSettings(file.extension)
+                .requireProcessing.serializatorType;
+
             await startFileProcessing(
                 file,
                 type === "Segmentation" ? "Segmentation" : "Volume",
@@ -48,10 +50,10 @@ export function useStartFileRequiredProcessing() {
                         requireSetting.volumeDownsamplingStrategy,
                     segmentation_downsampling_strategy:
                         requireSetting.segmentationDownsamplingStrategy,
-                    volume_serializer: "bcif",
-                    segmentation_mask_serializer: "bcif",
-                    segmentation_volume_serializer: "bcif",
-                    segmentation_mesh_serializer: "bcif",
+                    volume_serializer: serializer,
+                    segmentation_mask_serializer: serializer,
+                    segmentation_volume_serializer: serializer,
+                    segmentation_mesh_serializer: serializer,
                     bundling_approach: "null",
                 },
                 "Asset",
@@ -66,7 +68,7 @@ export function useStartFileRequiredProcessing() {
 
                     const biggestIndices = pickFilesIndicesByResolution(
                         outputFiles,
-                        getHighestPossibleResolution(true),
+                        requireSetting.resolution,
                     );
 
                     if (!biggestIndices) {
@@ -84,7 +86,7 @@ export function useStartFileRequiredProcessing() {
                             {
                                 assetIndex: biggestIndices[0],
                                 relativePath: relativePath,
-                                name: `${originalNameWithoutExtension}}.bcif`,
+                                name: `${originalNameWithoutExtension}.${serializer}`,
                                 hidden: false,
                                 kind: "NecessaryConversion",
                                 notify: true,
@@ -100,7 +102,7 @@ export function useStartFileRequiredProcessing() {
                             relativePath: relativePath,
                             name: `${originalNameWithoutExtension}_channel${
                                 channel !== undefined ? channel : crypto.randomUUID()
-                            }.bcif`,
+                            }.${serializer}`,
                             hidden: false,
                             kind: "NecessaryConversion",
                             notify: true,
