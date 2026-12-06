@@ -25,9 +25,10 @@ import {
 } from "../../processing/domain/constants";
 import { PREVIEW_DOWNSAMPLING_SIZE_THRESHOLD } from "../../processing/preview/domain/constants";
 import { useProcessingSettings } from "../../settings/hooks/useProcessingSettings";
-import { pickFileIndexByResolution } from "../../processing/resolution/domain/pickFileByResolution";
+import { pickFilesIndicesByResolution } from "../../processing/resolution/domain/pickFileByResolution";
 import { useWindowsStore } from "../../viewer/windows/stores/WindowsStore";
 import { useStartFileProcessing } from "../../processing/hooks/useStartFileProcessing";
+import { parseChannelIndex } from "../../processing/channels/domain/parseChannelIndex";
 
 export function useAddLocalAssets() {
     // Use managed assets.
@@ -113,9 +114,8 @@ export function useAddLocalAssets() {
                                 file.extension,
                             ).exportProcessing.volumeDownsamplingStrategy,
                             segmentation_downsampling_strategy:
-                                getPerFormatProcessingSettings(
-                                    file.extension,
-                                ).exportProcessing.segmentationDownsamplingStrategy,
+                                getPerFormatProcessingSettings(file.extension)
+                                    .exportProcessing.segmentationDownsamplingStrategy,
                             volume_serializer: "mrc",
                             segmentation_mask_serializer: "mrc",
                             segmentation_volume_serializer: "mrc",
@@ -126,29 +126,55 @@ export function useAddLocalAssets() {
                         newAsset.id,
                         (outputFiles: FileData[]) => {
                             if (!outputFiles || outputFiles.length === 0) {
+                                loggerUi.warn(
+                                    `Handling processing for new added asset ${newAsset.name}: no files were picked as output files array is empty!`,
+                                );
                                 return [];
                             }
 
-                            const chosenIndex = pickFileIndexByResolution(
+                            const chosenIndices = pickFilesIndicesByResolution(
                                 outputFiles,
                                 getPerFormatProcessingSettings(file.extension)
                                     .exportProcessing.resolution,
                             );
 
+                            if (!chosenIndices) {
+                                loggerUi.warn(
+                                    `Handling processing for new added asset ${newAsset.name}: no files were picked as no file name contained resolution tag!`,
+                                );
+                                return [];
+                            }
+
                             const originalNameWithoutExtension =
                                 getFilenameWithoutExtension(file.name) ?? file.name;
-                            const name = `${originalNameWithoutExtension}.mrc`;
 
-                            return [
-                                {
-                                    assetIndex: chosenIndex,
+                            if (chosenIndices.length === 1) {
+                                return [
+                                    {
+                                        assetIndex: chosenIndices[0],
+                                        relativePath: result.relativePath,
+                                        name: `${originalNameWithoutExtension}.mrc`,
+                                        hidden: false,
+                                        kind: "NecessaryConversion",
+                                        notify: true,
+                                    },
+                                ];
+                            }
+
+                            return chosenIndices.map((i) => {
+                                const channel = parseChannelIndex(outputFiles[i].name);
+
+                                return {
+                                    assetIndex: i,
                                     relativePath: result.relativePath,
-                                    name: name,
+                                    name: `${originalNameWithoutExtension}_channel${
+                                        channel ? channel : crypto.randomUUID()
+                                    }.mrc`,
                                     hidden: false,
                                     kind: "NecessaryConversion",
                                     notify: true,
-                                },
-                            ];
+                                };
+                            });
                         },
                     );
 

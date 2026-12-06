@@ -5,13 +5,14 @@
  */
 
 import { useCallback } from "react";
-import { pickFileIndexByResolution } from "../../resolution/domain/pickFileByResolution";
+import { pickFilesIndicesByResolution } from "../../resolution/domain/pickFileByResolution";
 import { getHighestPossibleResolution } from "../../resolution/domain/ResolutionLevel";
 import { getFilenameWithoutExtension } from "../../../../utils/fileDataUtils";
 import { useProcessingSettings } from "../../../settings/hooks/useProcessingSettings";
 import { checkRequiresProcessing } from "../../../assets/domain/assetsDefinitions";
 import { loggerUi } from "../../../logger/services/UiLoggingService";
 import { useStartFileProcessing } from "../../hooks/useStartFileProcessing";
+import { parseChannelIndex } from "../../channels/domain/parseChannelIndex";
 
 export function useStartFileRequiredProcessing() {
     // Use processing settings.
@@ -47,38 +48,64 @@ export function useStartFileRequiredProcessing() {
                         requireSetting.volumeDownsamplingStrategy,
                     segmentation_downsampling_strategy:
                         requireSetting.segmentationDownsamplingStrategy,
-                    volume_serializer: "mrc",
-                    segmentation_mask_serializer: "mrc",
-                    segmentation_volume_serializer: "mrc",
-                    segmentation_mesh_serializer: "mrc",
+                    volume_serializer: "bcif",
+                    segmentation_mask_serializer: "bcif",
+                    segmentation_volume_serializer: "bcif",
+                    segmentation_mesh_serializer: "bcif",
                     bundling_approach: "null",
                 },
                 "Asset",
                 asset.id,
                 (outputFiles: FileData[]) => {
                     if (!outputFiles || outputFiles.length === 0) {
+                        loggerUi.warn(
+                            `Handling required processing for ${asset.name}: no files were picked as output files array is empty!`,
+                        );
                         return [];
                     }
 
-                    const biggestIndex = pickFileIndexByResolution(
+                    const biggestIndices = pickFilesIndicesByResolution(
                         outputFiles,
-                        getHighestPossibleResolution(),
+                        getHighestPossibleResolution(true),
                     );
+
+                    if (!biggestIndices) {
+                        loggerUi.warn(
+                            `Handling required processing for ${asset.name}: no files were picked as no file name contained resolution tag!`,
+                        );
+                        return [];
+                    }
 
                     const originalNameWithoutExtension =
                         getFilenameWithoutExtension(asset.name) ?? asset.name;
-                    const name = `${originalNameWithoutExtension}.mrc`;
 
-                    return [
-                        {
-                            assetIndex: biggestIndex,
+                    if (biggestIndices.length === 1) {
+                        return [
+                            {
+                                assetIndex: biggestIndices[0],
+                                relativePath: relativePath,
+                                name: `${originalNameWithoutExtension}}.bcif`,
+                                hidden: false,
+                                kind: "NecessaryConversion",
+                                notify: true,
+                            },
+                        ];
+                    }
+
+                    return biggestIndices.map((i) => {
+                        const channel = parseChannelIndex(outputFiles[i].name);
+
+                        return {
+                            assetIndex: i,
                             relativePath: relativePath,
-                            name: name,
+                            name: `${originalNameWithoutExtension}_channel${
+                                channel !== undefined ? channel : crypto.randomUUID()
+                            }.bcif`,
                             hidden: false,
                             kind: "NecessaryConversion",
                             notify: true,
-                        },
-                    ];
+                        };
+                    });
                 },
             );
         },

@@ -5,7 +5,7 @@
  */
 
 import { useCallback } from "react";
-import { pickFileIndexByResolution } from "../../resolution/domain/pickFileByResolution";
+import { pickFilesIndicesByResolution } from "../../resolution/domain/pickFileByResolution";
 import { getFilenameWithoutExtension } from "../../../../utils/fileDataUtils";
 import { useProcessingSettings } from "../../../settings/hooks/useProcessingSettings";
 import { checkOffersProcessing } from "../../../assets/domain/assetsDefinitions";
@@ -56,31 +56,62 @@ export function useStartPreviewFileProcessing() {
                 asset.id,
                 (outputFiles: FileData[]) => {
                     if (!outputFiles || outputFiles.length === 0) {
+                        loggerUi.warn(
+                            `Handling preview processing for ${asset.name}: no files were picked as output files array is empty!`,
+                        );
                         return [];
                     }
 
-                    const smallestIndex = pickFileIndexByResolution(
+                    const smallestIndices = pickFilesIndicesByResolution(
                         outputFiles,
                         previewSettings.resolution,
                     );
 
+                    if (!smallestIndices) {
+                        loggerUi.warn(
+                            `Handling preview processing for ${asset.name}: no files were picked as no file name contained resolution tag!`,
+                        );
+                        return [];
+                    }
+
                     // Name the preview same as the original file, with a "(Preview quality N)" suffix. N is incremented for each existing preview of the same original.
                     const previewQualityIndex = asset.children.length + 1;
-                    const originalNameWithoutExtension =
-                        getFilenameWithoutExtension(outputFiles[smallestIndex].name) ??
-                        outputFiles[smallestIndex].name;
-                    const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).mrc`;
 
-                    return [
-                        {
-                            assetIndex: smallestIndex,
+                    if (smallestIndices.length === 1) {
+                        const originalNameWithoutExtension =
+                            getFilenameWithoutExtension(
+                                outputFiles[smallestIndices[0]].name,
+                            ) ?? outputFiles[smallestIndices[0]].name;
+                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).mrc`;
+
+                        return [
+                            {
+                                assetIndex: smallestIndices[0],
+                                relativePath: relativePath,
+                                name: previewName,
+                                hidden: true,
+                                kind: "Preview",
+                                notify: false,
+                            },
+                        ];
+                    }
+
+                    return smallestIndices.map((i) => {
+                        const originalNameWithoutExtension =
+                            getFilenameWithoutExtension(
+                                outputFiles[smallestIndices[i]].name,
+                            ) ?? outputFiles[smallestIndices[i]].name;
+                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).mrc`;
+
+                        return {
+                            assetIndex: smallestIndices[i],
                             relativePath: relativePath,
                             name: previewName,
                             hidden: true,
                             kind: "Preview",
                             notify: false,
-                        },
-                    ];
+                        };
+                    });
                 },
             );
         },

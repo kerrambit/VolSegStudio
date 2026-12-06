@@ -37,7 +37,7 @@ import {
     getFilePathWithoutFile,
     replaceFileExtension,
 } from "../../../../utils/fileDataUtils";
-import { pickFileByResolution } from "../../../processing/resolution/domain/pickFileByResolution";
+import { pickFilesByResolution } from "../../../processing/resolution/domain/pickFileByResolution";
 import type { ProcessingJobId } from "../../../processing/domain/ProcessingJob";
 import type { useStartFileProcessingForExport } from "../../../processing/export/hooks/useStartFileProcessingForExport";
 import { useWindowsStore } from "../../windows/stores/WindowsStore";
@@ -407,50 +407,62 @@ async function collectProcessedFilesByAssetId(
         }
 
         // Pick the file matching the chosen target resolution based on its name only.
-        const chosenPath =
-            pickFileByResolution(
-                resultPaths.map((path) => ({
-                    name: getFilenameFromPath(path),
-                    path,
-                })),
-                targetResolution,
-            )?.path ?? resultPaths[0];
+        const pickedFiles = pickFilesByResolution(
+            resultPaths.map((path) => ({
+                name: getFilenameFromPath(path),
+                path,
+            })),
+            targetResolution,
+        );
 
-        // Read only the single chosen file.
-        // TODO: we do not have full `FileData` object here
-        const filesData = await window.electron.getFileData([chosenPath]);
-        if (filesData instanceof Error) {
-            loggerUi.error(
-                `Unable to read processed export file <${chosenPath}>! Details: <${filesData.message}>.`,
-            );
-            pushErrorNotification(
-                `Unable to read processed export file <${chosenPath}>! Will use original non-downsampled version of the file.`,
-            );
-            continue;
+        let chosenPaths: string[];
+        if (!pickedFiles) {
+            chosenPaths = [resultPaths[0]];
+        } else {
+            chosenPaths = pickedFiles.map((f) => {
+                return f.path;
+            });
         }
 
-        const chosenFile = filesData[0];
+        for (const chosenPath of chosenPaths) {
+            // TODO: we do not have full `FileData` object here
+            const filesData = await window.electron.getFileData([chosenPath]);
+            if (filesData instanceof Error) {
+                loggerUi.error(
+                    `Unable to read processed export file <${chosenPath}>! Details: <${filesData.message}>.`,
+                );
+                pushErrorNotification(
+                    `Unable to read processed export file <${chosenPath}>! Will use original non-downsampled version of the file.`,
+                );
+                continue;
+            }
 
-        // Register processed export file as new ManagedAsset and store in file mappings.
-        const newManagedAsset = useManagedAssetsStore
-            .getState()
-            .addLocalAssetWithExplicitName(
-                chosenFile,
-                getFilePathWithoutFile(managedAsset.relativePath),
-                replaceFileExtension(managedAsset.name, chosenFile.extension),
-                managedAsset.type,
-                true,
-            );
+            const chosenFile = filesData[0];
 
-        if (!newManagedAsset) {
-            continue;
+            // TODO: possible problem is when by any chance, we produce more channels for one file,
+            // TODO: then, the file from index.mvsj references the original file, but we have more channels
+            // TODO: currently, it won't crash for opening, but it will crash when adding new managed asset with the same name
+            // Register processed export file as new ManagedAsset and store in file mappings.
+            const newManagedAsset = useManagedAssetsStore
+                .getState()
+                .addLocalAssetWithExplicitName(
+                    chosenFile,
+                    getFilePathWithoutFile(managedAsset.relativePath),
+                    replaceFileExtension(managedAsset.name, chosenFile.extension),
+                    managedAsset.type,
+                    true,
+                );
+
+            if (!newManagedAsset) {
+                continue;
+            }
+
+            useFileMappingsStore
+                .getState()
+                .resolveAndStoreMapping(newManagedAsset.id, chosenFile.path);
+
+            processedFilesByAssetId.set(managedAsset.id, newManagedAsset.id);
         }
-
-        useFileMappingsStore
-            .getState()
-            .resolveAndStoreMapping(newManagedAsset.id, chosenFile.path);
-
-        processedFilesByAssetId.set(managedAsset.id, newManagedAsset.id);
     }
 
     return processedFilesByAssetId;
