@@ -23,7 +23,15 @@ export type ParserType = "map" | "bcif" | "mmcif";
 /**
  * All supported extenions as a type.
  */
-export type ExtensionType = "map" | "cif" | "mcif" | "mmcif" | "bcif" | "ccp4" | "mrc";
+export type ExtensionType =
+    | "map"
+    | "cif"
+    | "mcif"
+    | "mmcif"
+    | "bcif"
+    | "ccp4"
+    | "mrc"
+    | "czi";
 
 /**
  * Definition of an asset. It is not connected tightly with `ManagedAsset` type.
@@ -131,6 +139,30 @@ const SUPPORTED_ASSETS: Record<string, AssetDefinition> = {
         description: "3D Electron Density File or 2D Image File",
         requiresProcessing: false,
         offersProcessing: false,
+    },
+    czi: {
+        extension: "czi",
+        renderStrategy: "volume",
+        parser: "bcif",
+        isBinary: true,
+        description:
+            "Multidimensional image file format for storing data from ZEISS ZEN microscopy software",
+        requiresProcessing: {
+            volumeDownsamplingStrategy: "null",
+            segmentationDownsamplingStrategy: "null",
+        },
+        offersProcessing: {
+            previewProcessing: {
+                volumeDownsamplingStrategy: "nearest",
+                segmentationDownsamplingStrategy: "nearest",
+                resolution: "low",
+            },
+            exportProcessing: {
+                volumeDownsamplingStrategy: "nearest",
+                segmentationDownsamplingStrategy: "nearest",
+                resolution: "low",
+            },
+        },
     },
 };
 
