@@ -28,12 +28,15 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
     // Use processing.
     const clearJob = useProcessingStore((state) => state.clearJob);
     const isJobActive = job.status === "Running";
+    const isFinished = job.status !== "Running";
 
     // Derived job outcome flags.
-    const hasResultFiles = (job.resultPaths?.length ?? 0) > 0;
+    const resultPaths = job.status === "Success" ? job.resultPaths : undefined;
+    const hasResultFiles = (resultPaths?.length ?? 0) > 0;
     const isSuccess = job.status === "Success" && hasResultFiles;
     const isWarning = job.status === "Success" && !hasResultFiles;
     const isError = job.status === "Error";
+    const errorMessage = job.status === "Error" ? job.errorMessage : undefined;
 
     const [isStagesListExpanded, setStagesListExpanded] = useState(
         UiLocalStorageService.ProcessingJobs.getJobExpandedState(job.jobId),
@@ -66,11 +69,7 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                     alignItems: "flex-start",
                 }}
             >
-                <Text
-                    size="md"
-                    fw={700}
-                    title={`Purpose of this processing was: "${job.purpose}".`}
-                >
+                <Text size="md" fw={700} title={`Path of the processed file: ${job.file.path}`}>
                     {job.file.name}
                 </Text>
 
@@ -128,7 +127,7 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                                 ? job.stages.at(job.stages.length - 1)
                                 : undefined
                         }
-                        isJobFinished={job.status !== "Running"}
+                        isJobFinished={isFinished}
                     />
                 </Collapse>
 
@@ -151,7 +150,7 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                                     <SimpleDialogueContent
                                         close={close}
                                         title="Processed files"
-                                        message={job.resultPaths
+                                        message={resultPaths
                                             ?.map(
                                                 (path) => `${path.split(/[\\/]/).pop()}`,
                                             )
@@ -202,7 +201,7 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                                 content: (close) => (
                                     <ErrorDialogueContent
                                         close={close}
-                                        message={job.errorMessage}
+                                        message={errorMessage}
                                     />
                                 ),
                             });

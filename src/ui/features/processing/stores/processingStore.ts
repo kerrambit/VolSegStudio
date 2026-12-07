@@ -7,8 +7,9 @@
 import { create } from "zustand";
 import type {
     ProcessingJob,
+    ProcessingJobDoneHandler,
+    ProcessingJobFailHandler,
     ProcessingJobId,
-    ProcessingJobPurpose,
     ProcessingResultAssetType,
 } from "../domain/ProcessingJob";
 import { loggerUi } from "../../logger/services/UiLoggingService";
@@ -21,16 +22,9 @@ export type ProcessingStore = {
         file: FileData,
         jobId: ProcessingJobId,
         assetType: ProcessingResultAssetType,
-        purpose: ProcessingJobPurpose,
         parentAssetId?: AssetId,
-        chooseAssetsFunction?: (assets: FileData[]) => {
-            assetIndex: number;
-            relativePath: string;
-            name: string;
-            hidden: boolean;
-            kind: ManagedAssetChildKind;
-            notify: boolean;
-        }[],
+        onDone?: ProcessingJobDoneHandler,
+        onFail?: ProcessingJobFailHandler,
     ) => void;
     updateJobStage: (jobId: ProcessingJobId, stage: string) => boolean;
     completeJob: (jobId: ProcessingJobId, resultPaths: string[]) => boolean;
@@ -46,16 +40,9 @@ export const useProcessingStore = create<ProcessingStore>((set, get) => ({
         file: FileData,
         jobId: ProcessingJobId,
         assetType: ProcessingResultAssetType,
-        purpose: ProcessingJobPurpose,
         parentAssetId?: AssetId,
-        chooseAssetsFunction?: (assets: FileData[]) => {
-            assetIndex: number;
-            relativePath: string;
-            name: string;
-            hidden: boolean;
-            kind: ManagedAssetChildKind;
-            notify: boolean;
-        }[],
+        onDone?: ProcessingJobDoneHandler,
+        onFail?: ProcessingJobFailHandler,
     ) => {
         const currentJobs = get().jobs;
 
@@ -64,11 +51,11 @@ export const useProcessingStore = create<ProcessingStore>((set, get) => ({
             jobId: jobId,
             file,
             assetType: assetType,
-            purpose,
             status: "Running",
             stages: [],
             parentAssetId: parentAssetId,
-            chooseAssetsFunction: chooseAssetsFunction,
+            onDone: onDone,
+            onFail: onFail,
         });
         set({ jobs: newMap });
     },

@@ -29,6 +29,11 @@ import { pickFilesIndicesByResolution } from "../../processing/resolution/domain
 import { useWindowsStore } from "../../viewer/windows/stores/WindowsStore";
 import { useStartFileProcessing } from "../../processing/hooks/useStartFileProcessing";
 import { parseChannelIndex } from "../../processing/channels/domain/parseChannelIndex";
+import {
+    addProcessedAssets,
+    readProcessedAssets,
+} from "../../processing/domain/processedAssetsHandling";
+import type { ProcessedAssetChoice } from "../../processing/domain/ProcessingJob";
 
 export function useAddLocalAssets() {
     // Use managed assets.
@@ -125,14 +130,14 @@ export function useAddLocalAssets() {
                             segmentation_mesh_serializer: serializer,
                             bundling_approach: "null",
                         },
-                        "Asset",
                         newAsset.id,
-                        (outputFiles: FileData[]) => {
-                            if (!outputFiles || outputFiles.length === 0) {
-                                loggerUi.warn(
-                                    `Handling processing for new added asset ${newAsset.name}: no files were picked as output files array is empty!`,
-                                );
-                                return [];
+                        async (resultPaths, job) => {
+                            const outputFiles = await readProcessedAssets(
+                                resultPaths,
+                                job,
+                            );
+                            if (!outputFiles) {
+                                return;
                             }
 
                             const chosenIndices = pickFilesIndicesByResolution(
@@ -145,39 +150,42 @@ export function useAddLocalAssets() {
                                 loggerUi.warn(
                                     `Handling processing for new added asset ${newAsset.name}: no files were picked as no file name contained resolution tag!`,
                                 );
-                                return [];
+                                return;
                             }
 
                             const originalNameWithoutExtension =
                                 getFilenameWithoutExtension(file.name) ?? file.name;
 
-                            if (chosenIndices.length === 1) {
-                                return [
-                                    {
-                                        assetIndex: chosenIndices[0],
-                                        relativePath: result.relativePath,
-                                        name: `${originalNameWithoutExtension}.${serializer}`,
-                                        hidden: false,
-                                        kind: "OnLoad",
-                                        notify: true,
-                                    },
-                                ];
-                            }
+                            const choices: ProcessedAssetChoice[] =
+                                chosenIndices.length === 1
+                                    ? [
+                                          {
+                                              assetIndex: chosenIndices[0],
+                                              relativePath: result.relativePath,
+                                              name: `${originalNameWithoutExtension}.${serializer}`,
+                                              hidden: false,
+                                              kind: "OnLoad",
+                                              notify: true,
+                                          },
+                                      ]
+                                    : chosenIndices.map((i) => {
+                                          const channel = parseChannelIndex(
+                                              outputFiles[i].name,
+                                          );
 
-                            return chosenIndices.map((i) => {
-                                const channel = parseChannelIndex(outputFiles[i].name);
+                                          return {
+                                              assetIndex: i,
+                                              relativePath: result.relativePath,
+                                              name: `${originalNameWithoutExtension}_channel${
+                                                  channel ? channel : crypto.randomUUID()
+                                              }.${serializer}`,
+                                              hidden: false,
+                                              kind: "OnLoad",
+                                              notify: true,
+                                          };
+                                      });
 
-                                return {
-                                    assetIndex: i,
-                                    relativePath: result.relativePath,
-                                    name: `${originalNameWithoutExtension}_channel${
-                                        channel ? channel : crypto.randomUUID()
-                                    }.${serializer}`,
-                                    hidden: false,
-                                    kind: "OnLoad",
-                                    notify: true,
-                                };
-                            });
+                            await addProcessedAssets(job, outputFiles, choices);
                         },
                     );
 

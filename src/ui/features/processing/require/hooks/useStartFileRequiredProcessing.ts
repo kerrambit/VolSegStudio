@@ -12,6 +12,11 @@ import { checkRequiresProcessing } from "../../../assets/domain/assetsDefinition
 import { loggerUi } from "../../../logger/services/UiLoggingService";
 import { useStartFileProcessing } from "../../hooks/useStartFileProcessing";
 import { parseChannelIndex } from "../../channels/domain/parseChannelIndex";
+import {
+    addProcessedAssets,
+    readProcessedAssets,
+} from "../../domain/processedAssetsHandling";
+import type { ProcessedAssetChoice } from "../../domain/ProcessingJob";
 
 export function useStartFileRequiredProcessing() {
     // Use processing settings.
@@ -56,14 +61,11 @@ export function useStartFileRequiredProcessing() {
                     segmentation_mesh_serializer: serializer,
                     bundling_approach: "null",
                 },
-                "Asset",
                 asset.id,
-                (outputFiles: FileData[]) => {
-                    if (!outputFiles || outputFiles.length === 0) {
-                        loggerUi.warn(
-                            `Handling required processing for ${asset.name}: no files were picked as output files array is empty!`,
-                        );
-                        return [];
+                async (resultPaths, job) => {
+                    const outputFiles = await readProcessedAssets(resultPaths, job);
+                    if (!outputFiles) {
+                        return;
                     }
 
                     const biggestIndices = pickFilesIndicesByResolution(
@@ -75,39 +77,44 @@ export function useStartFileRequiredProcessing() {
                         loggerUi.warn(
                             `Handling required processing for ${asset.name}: no files were picked as no file name contained resolution tag!`,
                         );
-                        return [];
+                        return;
                     }
 
                     const originalNameWithoutExtension =
                         getFilenameWithoutExtension(asset.name) ?? asset.name;
 
-                    if (biggestIndices.length === 1) {
-                        return [
-                            {
-                                assetIndex: biggestIndices[0],
-                                relativePath: relativePath,
-                                name: `${originalNameWithoutExtension}.${serializer}`,
-                                hidden: false,
-                                kind: "NecessaryConversion",
-                                notify: true,
-                            },
-                        ];
-                    }
+                    const choices: ProcessedAssetChoice[] =
+                        biggestIndices.length === 1
+                            ? [
+                                  {
+                                      assetIndex: biggestIndices[0],
+                                      relativePath: relativePath,
+                                      name: `${originalNameWithoutExtension}.${serializer}`,
+                                      hidden: false,
+                                      kind: "NecessaryConversion",
+                                      notify: true,
+                                  },
+                              ]
+                            : biggestIndices.map((i) => {
+                                  const channel = parseChannelIndex(
+                                      outputFiles[i].name,
+                                  );
 
-                    return biggestIndices.map((i) => {
-                        const channel = parseChannelIndex(outputFiles[i].name);
+                                  return {
+                                      assetIndex: i,
+                                      relativePath: relativePath,
+                                      name: `${originalNameWithoutExtension}_channel${
+                                          channel !== undefined
+                                              ? channel
+                                              : crypto.randomUUID()
+                                      }.${serializer}`,
+                                      hidden: false,
+                                      kind: "NecessaryConversion",
+                                      notify: true,
+                                  };
+                              });
 
-                        return {
-                            assetIndex: i,
-                            relativePath: relativePath,
-                            name: `${originalNameWithoutExtension}_channel${
-                                channel !== undefined ? channel : crypto.randomUUID()
-                            }.${serializer}`,
-                            hidden: false,
-                            kind: "NecessaryConversion",
-                            notify: true,
-                        };
-                    });
+                    await addProcessedAssets(job, outputFiles, choices);
                 },
             );
         },

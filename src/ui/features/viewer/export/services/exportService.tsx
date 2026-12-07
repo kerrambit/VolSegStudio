@@ -205,9 +205,9 @@ export async function runExportFlow(
             },
             jobId,
             asset.type === "Segmentation" ? "Segmentation" : "Volume",
-            "Export",
             undefined,
-            undefined,
+            () => handleExportJobFinished(jobId),
+            (error) => handleExportJobFinished(jobId, error),
         );
 
         useExportStore.getState().addExportJob(jobId, asset.id);
@@ -270,7 +270,8 @@ export async function handleExportJobFinished(
             continue;
         }
 
-        if (!job.resultPaths || job.resultPaths.length <= 0) {
+        // Any failed job would have cancelled the export already, so a non-successful job here means no output files.
+        if (job.status !== "Success" || job.resultPaths.length === 0) {
             pushWarningNotification(
                 `No output files were produced for "${job.file.name}"! Will use original non-downsampled version.`,
             );

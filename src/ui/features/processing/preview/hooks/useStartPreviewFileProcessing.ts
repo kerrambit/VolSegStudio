@@ -11,6 +11,11 @@ import { useProcessingSettings } from "../../../settings/hooks/useProcessingSett
 import { checkOffersProcessing } from "../../../assets/domain/assetsDefinitions";
 import { loggerUi } from "../../../logger/services/UiLoggingService";
 import { useStartFileProcessing } from "../../hooks/useStartFileProcessing";
+import {
+    addProcessedAssets,
+    readProcessedAssets,
+} from "../../domain/processedAssetsHandling";
+import type { ProcessedAssetChoice } from "../../domain/ProcessingJob";
 
 export function useStartPreviewFileProcessing() {
     // Use processing settings.
@@ -55,14 +60,11 @@ export function useStartPreviewFileProcessing() {
                     segmentation_mesh_serializer: serializer,
                     bundling_approach: "null",
                 },
-                "Asset",
                 asset.id,
-                (outputFiles: FileData[]) => {
-                    if (!outputFiles || outputFiles.length === 0) {
-                        loggerUi.warn(
-                            `Handling preview processing for ${asset.name}: no files were picked as output files array is empty!`,
-                        );
-                        return [];
+                async (resultPaths, job) => {
+                    const outputFiles = await readProcessedAssets(resultPaths, job);
+                    if (!outputFiles) {
+                        return;
                     }
 
                     const smallestIndices = pickFilesIndicesByResolution(
@@ -74,40 +76,20 @@ export function useStartPreviewFileProcessing() {
                         loggerUi.warn(
                             `Handling preview processing for ${asset.name}: no files were picked as no file name contained resolution tag!`,
                         );
-                        return [];
+                        return;
                     }
 
                     // Name the preview same as the original file, with a "(Preview quality N)" suffix. N is incremented for each existing preview of the same original.
                     const previewQualityIndex = asset.children.length + 1;
 
-                    if (smallestIndices.length === 1) {
+                    const choices: ProcessedAssetChoice[] = smallestIndices.map((i) => {
                         const originalNameWithoutExtension =
-                            getFilenameWithoutExtension(
-                                outputFiles[smallestIndices[0]].name,
-                            ) ?? outputFiles[smallestIndices[0]].name;
-                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).${serializer}`;
-
-                        return [
-                            {
-                                assetIndex: smallestIndices[0],
-                                relativePath: relativePath,
-                                name: previewName,
-                                hidden: true,
-                                kind: "Preview",
-                                notify: false,
-                            },
-                        ];
-                    }
-
-                    return smallestIndices.map((i) => {
-                        const originalNameWithoutExtension =
-                            getFilenameWithoutExtension(
-                                outputFiles[smallestIndices[i]].name,
-                            ) ?? outputFiles[smallestIndices[i]].name;
+                            getFilenameWithoutExtension(outputFiles[i].name) ??
+                            outputFiles[i].name;
                         const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).${serializer}`;
 
                         return {
-                            assetIndex: smallestIndices[i],
+                            assetIndex: i,
                             relativePath: relativePath,
                             name: previewName,
                             hidden: true,
@@ -115,6 +97,8 @@ export function useStartPreviewFileProcessing() {
                             notify: false,
                         };
                     });
+
+                    await addProcessedAssets(job, outputFiles, choices);
                 },
             );
         },

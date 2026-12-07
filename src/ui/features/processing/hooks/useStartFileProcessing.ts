@@ -10,7 +10,10 @@ import { loggerUi } from "../../logger/services/UiLoggingService";
 import { useManagedAssetsStore } from "../../assets/stores/managedAssetsStore";
 import type { ProcessVolumeRequestWithoutFilepaths } from "../api/volume/ProcessVolumeRequest";
 import { useProcessVolume } from "../api/volume/useProcessVolume";
-import type { ProcessingJobPurpose } from "../domain/ProcessingJob";
+import type {
+    ProcessingJobDoneHandler,
+    ProcessingJobFailHandler,
+} from "../domain/ProcessingJob";
 import { useProcessingStore } from "../stores/processingStore";
 import { useProcessingTemporaryDirectory } from "../temporary_directory/hooks/useProcessingTemporaryDirectory";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
@@ -26,16 +29,9 @@ export function useStartFileProcessing() {
             fileToProcess: FileData,
             type: "Volume" | "Segmentation",
             properties: ProcessVolumeRequestWithoutFilepaths,
-            purpose: ProcessingJobPurpose,
             parentAssetId?: AssetId,
-            chooseAssetsFunction?: (assets: FileData[]) => {
-                assetIndex: number;
-                relativePath: string;
-                name: string;
-                hidden: boolean;
-                kind: ManagedAssetChildKind;
-                notify: boolean;
-            }[],
+            onDone?: ProcessingJobDoneHandler,
+            onFail?: ProcessingJobFailHandler,
         ) => {
             const temporaryDirectory = getProcessingTemporaryDirectory();
 
@@ -53,9 +49,9 @@ export function useStartFileProcessing() {
                         fileToProcess,
                         result.job_id,
                         type,
-                        purpose,
                         parentAssetId,
-                        chooseAssetsFunction,
+                        onDone,
+                        onFail,
                     );
 
                 if (parentAssetId) {
