@@ -19,10 +19,9 @@ export type ProcessingState = Map<ProcessingJobId, ProcessingJob>;
 export type ProcessingStore = {
     jobs: ProcessingState;
     startJob: (
-        file: FileData,
         jobId: ProcessingJobId,
+        asset: ManagedAsset,
         assetType: ProcessingResultAssetType,
-        parentAssetId?: AssetId,
         onDone?: ProcessingJobDoneHandler,
         onFail?: ProcessingJobFailHandler,
     ) => void;
@@ -37,10 +36,9 @@ export const useProcessingStore = create<ProcessingStore>((set, get) => ({
     jobs: new Map(),
 
     startJob: (
-        file: FileData,
         jobId: ProcessingJobId,
+        asset: ManagedAsset,
         assetType: ProcessingResultAssetType,
-        parentAssetId?: AssetId,
         onDone?: ProcessingJobDoneHandler,
         onFail?: ProcessingJobFailHandler,
     ) => {
@@ -49,11 +47,10 @@ export const useProcessingStore = create<ProcessingStore>((set, get) => ({
         const newMap = new Map(currentJobs);
         newMap.set(jobId, {
             jobId: jobId,
-            file,
+            asset,
             assetType: assetType,
             status: "Running",
             stages: [],
-            parentAssetId: parentAssetId,
             onDone: onDone,
             onFail: onFail,
         });

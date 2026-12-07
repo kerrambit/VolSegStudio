@@ -67,14 +67,13 @@ export function useAddLocalAssets() {
                 const resolvedPath = await resolveAndStoreMapping(newAsset.id, file.path);
                 if (!resolvedPath) {
                     pushErrorNotification(
-                        `Failed to store file mapping for asset "${result.relativePath}${file.name}"! Export and further processing of this asset may not work.`,
+                        `Failed to store file mapping for asset "${result.relativePath}${file.name}"! Export and further processing of this asset may not work as expected.`,
                     );
                     loggerUi.error(
-                        `Failed to store file mapping for asset "${result.relativePath}${file.name}"!`,
+                        `Failed to store file mapping for asset <${result.relativePath}${file.name}>!`,
                     );
                 }
 
-                // Large volume assets which offer processing are automatically downsampled into a preview using the nearest algorithm.
                 const contentSizeInBytes = getFileSizeInBytes(file);
 
                 if (
@@ -104,24 +103,24 @@ export function useAddLocalAssets() {
                 // On load processing has biggest priority.
                 if (result.onLoadProcessing) {
                     await startFileOnLoadProcessing(
-                        file,
-                        result.type === "Segmentation" ? "Segmentation" : "Volume",
+                        resolvedPath ?? file.path,
                         newAsset,
+                        result.type === "Segmentation" ? "Segmentation" : "Volume",
                         result.relativePath,
                     );
                     useWindowsStore.getState().openWindow("processing-jobs");
                 } else if (requiresProcessing) {
                     await startFileRequiredProcessing(
-                        file,
-                        result.type === "Segmentation" ? "Segmentation" : "Volume",
+                        resolvedPath ?? file.path,
                         newAsset,
+                        result.type === "Segmentation" ? "Segmentation" : "Volume",
                         result.relativePath,
                     );
                 } else {
                     await startPreviewFileProcessing(
-                        file,
-                        result.type === "Segmentation" ? "Segmentation" : "Volume",
+                        resolvedPath ?? file.path,
                         newAsset,
+                        result.type === "Segmentation" ? "Segmentation" : "Volume",
                         result.relativePath,
                     );
                 }

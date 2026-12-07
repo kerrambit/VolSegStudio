@@ -14,8 +14,9 @@ import { parseChannelIndex } from "../../channels/domain/parseChannelIndex";
 import {
     addProcessedAssets,
     readProcessedAssets,
+    type ProcessedAssetChoice,
 } from "../../domain/processedAssetsHandling";
-import type { ProcessedAssetChoice } from "../../domain/ProcessingJob";
+import { checkOffersProcessing } from "../../../assets/domain/assetsDefinitions";
 
 export function useStartOnLoadFileProcessing() {
     // Use processing settings.
@@ -26,58 +27,65 @@ export function useStartOnLoadFileProcessing() {
 
     const startFileOnLoadProcessing = useCallback(
         async (
-            file: FileData,
-            type: "Volume" | "Segmentation",
+            path: string,
             asset: ManagedAsset,
+            assetType: "Volume" | "Segmentation",
             relativePath: string,
         ) => {
-            const serializer = getPerFormatProcessingSettings(file.extension)
+            if (!checkOffersProcessing(asset.extension)) {
+                loggerUi.warn(
+                    `File on-load processing for file <${asset.name}> is not possible, as the format does not support processing!`,
+                );
+                return;
+            }
+
+            const exportSetting = getPerFormatProcessingSettings(
+                asset.extension,
+            ).exportProcessing;
+            const serializer = getPerFormatProcessingSettings(asset.extension)
                 .exportProcessing.serializatorType;
 
             await startFileProcessing(
-                file,
-                type === "Segmentation" ? "Segmentation" : "Volume",
+                path,
+                asset,
+                assetType,
                 {
-                    volume_downsampling_strategy: getPerFormatProcessingSettings(
-                        file.extension,
-                    ).exportProcessing.volumeDownsamplingStrategy,
-                    segmentation_downsampling_strategy: getPerFormatProcessingSettings(
-                        file.extension,
-                    ).exportProcessing.segmentationDownsamplingStrategy,
+                    volume_downsampling_strategy:
+                        exportSetting.volumeDownsamplingStrategy,
+                    segmentation_downsampling_strategy:
+                        exportSetting.segmentationDownsamplingStrategy,
                     volume_serializer: serializer,
                     segmentation_mask_serializer: serializer,
                     segmentation_volume_serializer: serializer,
                     segmentation_mesh_serializer: serializer,
                     bundling_approach: "null",
                 },
-                asset.id,
                 async (resultPaths, job) => {
                     const outputFiles = await readProcessedAssets(resultPaths, job);
                     if (!outputFiles) {
                         return;
                     }
 
-                    const chosenIndices = pickFilesIndicesByResolution(
+                    const indices = pickFilesIndicesByResolution(
                         outputFiles,
-                        getPerFormatProcessingSettings(file.extension).exportProcessing
-                            .resolution,
+                        exportSetting.resolution,
                     );
 
-                    if (!chosenIndices) {
+                    if (!indices) {
                         loggerUi.warn(
-                            `Handling processing for new added asset ${asset.name}: no files were picked as no file name contained resolution tag!`,
+                            `Handling on-load processing for ${asset.name}: no files were picked as none of processed filenames contained resolution tag!`,
                         );
                         return;
                     }
 
                     const originalNameWithoutExtension =
-                        getFilenameWithoutExtension(file.name) ?? file.name;
+                        getFilenameWithoutExtension(asset.name) ?? asset.name;
 
                     const choices: ProcessedAssetChoice[] =
-                        chosenIndices.length === 1
+                        indices.length === 1
                             ? [
                                   {
-                                      assetIndex: chosenIndices[0],
+                                      assetIndex: indices[0],
                                       relativePath: relativePath,
                                       name: `${originalNameWithoutExtension}.${serializer}`,
                                       hidden: false,
@@ -85,14 +93,16 @@ export function useStartOnLoadFileProcessing() {
                                       notify: true,
                                   },
                               ]
-                            : chosenIndices.map((i) => {
+                            : indices.map((i) => {
                                   const channel = parseChannelIndex(outputFiles[i].name);
 
                                   return {
                                       assetIndex: i,
                                       relativePath: relativePath,
                                       name: `${originalNameWithoutExtension}_channel${
-                                          channel ? channel : crypto.randomUUID()
+                                          channel !== undefined
+                                              ? channel
+                                              : crypto.randomUUID()
                                       }.${serializer}`,
                                       hidden: false,
                                       kind: "OnLoad",

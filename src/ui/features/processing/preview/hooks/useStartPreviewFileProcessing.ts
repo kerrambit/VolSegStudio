@@ -14,8 +14,9 @@ import { useStartFileProcessing } from "../../hooks/useStartFileProcessing";
 import {
     addProcessedAssets,
     readProcessedAssets,
+    type ProcessedAssetChoice,
 } from "../../domain/processedAssetsHandling";
-import type { ProcessedAssetChoice } from "../../domain/ProcessingJob";
+import { pushWarningNotification } from "../../../notifications/services/NotificationService";
 
 export function useStartPreviewFileProcessing() {
     // Use processing settings.
@@ -26,28 +27,26 @@ export function useStartPreviewFileProcessing() {
 
     const startPreviewFileProcessing = useCallback(
         async (
-            file: FileData,
-            assetType: "Volume" | "Segmentation",
+            path: string,
             asset: ManagedAsset,
+            assetType: "Volume" | "Segmentation",
             relativePath: string,
         ) => {
-            if (!checkOffersProcessing(file.extension)) {
+            if (!checkOffersProcessing(asset.extension)) {
                 loggerUi.warn(
-                    `File preview processing for file <${file.name}> is not possible, as the format does not support processing.`,
+                    `File preview processing for file <${asset.name}> is not possible, as the format does not support processing!`,
                 );
                 return;
             }
 
-            // Per-format settings of the preview processing.
             const previewSettings = getPerFormatProcessingSettings(
-                file.extension,
+                asset.extension,
             ).previewProcessing;
-
-            const serializer = getPerFormatProcessingSettings(file.extension)
-                .previewProcessing.serializatorType;
+            const serializer = previewSettings.serializatorType;
 
             await startFileProcessing(
-                file,
+                path,
+                asset,
                 assetType,
                 {
                     volume_downsampling_strategy:
@@ -60,43 +59,47 @@ export function useStartPreviewFileProcessing() {
                     segmentation_mesh_serializer: serializer,
                     bundling_approach: "null",
                 },
-                asset.id,
                 async (resultPaths, job) => {
                     const outputFiles = await readProcessedAssets(resultPaths, job);
                     if (!outputFiles) {
                         return;
                     }
 
-                    const smallestIndices = pickFilesIndicesByResolution(
+                    const indices = pickFilesIndicesByResolution(
                         outputFiles,
                         previewSettings.resolution,
                     );
 
-                    if (!smallestIndices) {
+                    if (!indices) {
                         loggerUi.warn(
-                            `Handling preview processing for ${asset.name}: no files were picked as no file name contained resolution tag!`,
+                            `Handling preview processing for ${asset.name}: no files were picked as none of processed filenames contained resolution tag!`,
                         );
                         return;
                     }
 
-                    // Name the preview same as the original file, with a "(Preview quality N)" suffix. N is incremented for each existing preview of the same original.
-                    const previewQualityIndex = asset.children.length + 1;
+                    if (indices.length > 1) {
+                        pushWarningNotification(
+                            `Application is not able to process multichannel preview quality for file "${asset.name}".`,
+                        );
+                        loggerUi.warn(
+                            `Application is not able to process multichannel preview quality for file <${asset.name}>.`,
+                        );
+                        return;
+                    }
 
-                    const choices: ProcessedAssetChoice[] = smallestIndices.map((i) => {
-                        const originalNameWithoutExtension =
-                            getFilenameWithoutExtension(outputFiles[i].name) ??
-                            outputFiles[i].name;
-                        const previewName = `${originalNameWithoutExtension} (Preview quality ${previewQualityIndex}).${serializer}`;
+                    const originalNameWithoutExtension =
+                        getFilenameWithoutExtension(asset.name) ?? asset.name;
 
-                        return {
-                            assetIndex: i,
+                    const choices: ProcessedAssetChoice[] = [
+                        {
+                            assetIndex: indices[0],
                             relativePath: relativePath,
-                            name: previewName,
+                            name: `${originalNameWithoutExtension} (Preview quality).${serializer}`,
                             hidden: true,
                             kind: "Preview",
                             notify: false,
-                        };
-                    });
+                        },
+                    ];
 
                     await addProcessedAssets(job, outputFiles, choices);
                 },

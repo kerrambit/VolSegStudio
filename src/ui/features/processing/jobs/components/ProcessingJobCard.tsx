@@ -69,8 +69,12 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                     alignItems: "flex-start",
                 }}
             >
-                <Text size="md" fw={700} title={`Path of the processed file: ${job.file.path}`}>
-                    {job.file.name}
+                <Text
+                    size="md"
+                    fw={700}
+                    title={`Path of the processed file: ${job.asset.name}`}
+                >
+                    {job.asset.name}
                 </Text>
 
                 <div
@@ -143,7 +147,7 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                         title="Shows processed files."
                         onClick={async () => {
                             await useDialogueStore.getState().showDialogue({
-                                title: `Processed files of file ${job.file.name}`,
+                                title: `Processed files of file ${job.asset.name}`,
                                 width: "600px",
                                 showCloseButton: true,
                                 content: (close) => (
@@ -171,14 +175,14 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                         title="Shows warning details."
                         onClick={async () => {
                             await useDialogueStore.getState().showDialogue({
-                                title: `Processing warning of file ${job.file.name}`,
+                                title: `Processing warning of file ${job.asset.name}`,
                                 width: "600px",
                                 showCloseButton: true,
                                 content: (close) => (
                                     <SimpleDialogueContent
                                         close={close}
                                         title="No output files"
-                                        message={`Processing of "${job.file.name}" finished, but no output files were produced. Please check the input file and the processing settings, then try again.`}
+                                        message={`Processing of "${job.asset.name}" finished, but no output files were produced. Please check the input file and the processing settings, then try again.`}
                                     />
                                 ),
                             });
@@ -195,7 +199,7 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                         title="Shows error details."
                         onClick={async () => {
                             await useDialogueStore.getState().showDialogue({
-                                title: `Processing error of file ${job.file.name}`,
+                                title: `Processing error of file ${job.asset.name}`,
                                 width: "800px",
                                 showCloseButton: true,
                                 content: (close) => (

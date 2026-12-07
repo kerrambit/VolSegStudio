@@ -20,18 +20,6 @@ export type ProcessingResultAssetType = "Volume" | "Segmentation";
 export type ProcessingJobStatus = "Running" | "Success" | "Error";
 
 /**
- * Description of a single asset chosen from the processing output to be added as a managed asset.
- */
-export type ProcessedAssetChoice = {
-    assetIndex: number;
-    relativePath: string;
-    name: string;
-    hidden: boolean;
-    kind: ManagedAssetChildKind;
-    notify: boolean;
-};
-
-/**
  * Handler called when a processing job finishes successfully.
  * It receives paths of the processed files and the finished job itself.
  */
@@ -50,14 +38,22 @@ export type ProcessingJobFailHandler = (
 ) => void | Promise<void>;
 
 interface ProcessingJobBase {
-    jobId: ProcessingJobId;
-    file: FileData;
-    assetType: ProcessingResultAssetType;
-    stages: string[];
     /**
-     * Id of the parent managed asset this job was started for. Undefined for standalone jobs.
+     * Id of the job.
      */
-    parentAssetId?: AssetId;
+    jobId: ProcessingJobId;
+    /**
+     * Reference to asset, which is responsible for starting this job.
+     */
+    asset: ManagedAsset;
+    /**
+     * Processing can run for `Volume` or `Segmentation` files.
+     */
+    assetType: ProcessingResultAssetType;
+    /**
+     * Current and already run stages of the processing job. Empty at the beginning.
+     */
+    stages: string[];
     /**
      * This callback is called when the job finishes successfully.
      */
@@ -69,11 +65,7 @@ interface ProcessingJobBase {
 }
 
 /**
- * Processing job, discriminated by its `status`.
- * The status is owned solely by the processing store and guarantees:
- * while `Running`, neither `resultPaths` nor `errorMessage` exists,
- * when `Success`, only `resultPaths` exists,
- * when `Error`, only `errorMessage` exists.
+ * Processing job.
  */
 export type ProcessingJob = ProcessingJobBase &
     (

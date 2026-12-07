@@ -196,16 +196,9 @@ export async function runExportFlow(
 
         // Register the job into the processing store, so its websocket is mounted and progress is tracked.
         useProcessingStore.getState().startJob(
-            {
-                path: path,
-                extension: asset.extension,
-                name: asset.name,
-                binary: true,
-                content: new Uint8Array(),
-            },
             jobId,
+            asset,
             asset.type === "Segmentation" ? "Segmentation" : "Volume",
-            undefined,
             () => handleExportJobFinished(jobId),
             (error) => handleExportJobFinished(jobId, error),
         );
@@ -273,7 +266,7 @@ export async function handleExportJobFinished(
         // Any failed job would have cancelled the export already, so a non-successful job here means no output files.
         if (job.status !== "Success" || job.resultPaths.length === 0) {
             pushWarningNotification(
-                `No output files were produced for "${job.file.name}"! Will use original non-downsampled version.`,
+                `No output files were produced for "${job.asset.name}"! Will use original non-downsampled version.`,
             );
             loggerUi.warn(
                 `No output files were produced for (export) processing job <${id}>!`,

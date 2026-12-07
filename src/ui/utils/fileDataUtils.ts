@@ -25,8 +25,9 @@ export function getExtensionFromUrl(url: string): string | undefined {
 
 export function getFilenameWithoutExtension(filename: string | undefined) {
     if (!filename) return undefined;
-    const splitted = filename.split(".");
-    return splitted.at(0);
+    const lastDotIndex = filename.lastIndexOf(".");
+    // No extension (or a dotfile like ".gitignore") - return the whole name.
+    return lastDotIndex <= 0 ? filename : filename.substring(0, lastDotIndex);
 }
 
 export function getFilePathWithoutFile(filepath: string): string {

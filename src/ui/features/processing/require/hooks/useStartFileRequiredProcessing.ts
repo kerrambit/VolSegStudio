@@ -6,7 +6,10 @@
 
 import { useCallback } from "react";
 import { pickFilesIndicesByResolution } from "../../resolution/domain/pickFileByResolution";
-import { getFilenameWithoutExtension } from "../../../../utils/fileDataUtils";
+import {
+    getFilenameWithoutExtension,
+    getFileSizeInBytes,
+} from "../../../../utils/fileDataUtils";
 import { useProcessingSettings } from "../../../settings/hooks/useProcessingSettings";
 import { checkRequiresProcessing } from "../../../assets/domain/assetsDefinitions";
 import { loggerUi } from "../../../logger/services/UiLoggingService";
@@ -15,8 +18,10 @@ import { parseChannelIndex } from "../../channels/domain/parseChannelIndex";
 import {
     addProcessedAssets,
     readProcessedAssets,
+    type ProcessedAssetChoice,
 } from "../../domain/processedAssetsHandling";
-import type { ProcessedAssetChoice } from "../../domain/ProcessingJob";
+import { PREVIEW_DOWNSAMPLING_SIZE_THRESHOLD } from "../../preview/domain/constants";
+import { useStartPreviewFileProcessing } from "../../preview/hooks/useStartPreviewFileProcessing";
 
 export function useStartFileRequiredProcessing() {
     // Use processing settings.
@@ -24,32 +29,32 @@ export function useStartFileRequiredProcessing() {
 
     // Use processing.
     const { startFileProcessing } = useStartFileProcessing();
+    const { startPreviewFileProcessing } = useStartPreviewFileProcessing();
 
     const startFileRequiredProcessing = useCallback(
         async (
-            file: FileData,
-            type: "Volume" | "Segmentation",
+            path: string,
             asset: ManagedAsset,
+            assetType: "Volume" | "Segmentation",
             relativePath: string,
         ) => {
-            if (!checkRequiresProcessing(file.extension)) {
+            if (!checkRequiresProcessing(asset.extension)) {
                 loggerUi.warn(
-                    `Processing for file <${file.name}> won't be run, as the format does not require processing.`,
+                    `Processing for file <${asset.name}> won't be run, as the format does not require processing.`,
                 );
                 return;
             }
 
-            // Per-format settings of the preview processing.
             const requireSetting = getPerFormatProcessingSettings(
-                file.extension,
+                asset.extension,
             ).requireProcessing;
-
-            const serializer = getPerFormatProcessingSettings(file.extension)
+            const serializer = getPerFormatProcessingSettings(asset.extension)
                 .requireProcessing.serializatorType;
 
             await startFileProcessing(
-                file,
-                type === "Segmentation" ? "Segmentation" : "Volume",
+                path,
+                asset,
+                assetType,
                 {
                     volume_downsampling_strategy:
                         requireSetting.volumeDownsamplingStrategy,
@@ -61,21 +66,20 @@ export function useStartFileRequiredProcessing() {
                     segmentation_mesh_serializer: serializer,
                     bundling_approach: "null",
                 },
-                asset.id,
                 async (resultPaths, job) => {
                     const outputFiles = await readProcessedAssets(resultPaths, job);
                     if (!outputFiles) {
                         return;
                     }
 
-                    const biggestIndices = pickFilesIndicesByResolution(
+                    const indices = pickFilesIndicesByResolution(
                         outputFiles,
                         requireSetting.resolution,
                     );
 
-                    if (!biggestIndices) {
+                    if (!indices) {
                         loggerUi.warn(
-                            `Handling required processing for ${asset.name}: no files were picked as no file name contained resolution tag!`,
+                            `Handling required processing for ${asset.name}: no files were picked as none of processed filenames contained resolution tag!`,
                         );
                         return;
                     }
@@ -84,10 +88,10 @@ export function useStartFileRequiredProcessing() {
                         getFilenameWithoutExtension(asset.name) ?? asset.name;
 
                     const choices: ProcessedAssetChoice[] =
-                        biggestIndices.length === 1
+                        indices.length === 1
                             ? [
                                   {
-                                      assetIndex: biggestIndices[0],
+                                      assetIndex: indices[0],
                                       relativePath: relativePath,
                                       name: `${originalNameWithoutExtension}.${serializer}`,
                                       hidden: false,
@@ -95,10 +99,8 @@ export function useStartFileRequiredProcessing() {
                                       notify: true,
                                   },
                               ]
-                            : biggestIndices.map((i) => {
-                                  const channel = parseChannelIndex(
-                                      outputFiles[i].name,
-                                  );
+                            : indices.map((i) => {
+                                  const channel = parseChannelIndex(outputFiles[i].name);
 
                                   return {
                                       assetIndex: i,
@@ -114,11 +116,31 @@ export function useStartFileRequiredProcessing() {
                                   };
                               });
 
-                    await addProcessedAssets(job, outputFiles, choices);
+                    const addedAssets = await addProcessedAssets(
+                        job,
+                        outputFiles,
+                        choices,
+                    );
+
+                    for (const { newAsset, fileData } of addedAssets) {
+                        if (
+                            getFileSizeInBytes(fileData) >
+                            PREVIEW_DOWNSAMPLING_SIZE_THRESHOLD
+                        ) {
+                            await startPreviewFileProcessing(
+                                fileData.path,
+                                newAsset,
+                                newAsset.type === "Segmentation"
+                                    ? "Segmentation"
+                                    : "Volume",
+                                relativePath,
+                            );
+                        }
+                    }
                 },
             );
         },
-        [getPerFormatProcessingSettings, startFileProcessing],
+        [getPerFormatProcessingSettings, startFileProcessing, startPreviewFileProcessing],
     );
 
     return {

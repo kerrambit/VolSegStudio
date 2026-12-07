@@ -57,6 +57,11 @@ export function ProcessingJobSocket(props: ProcessingJobSocketProps) {
                 // Mark job as completed.
                 useProcessingStore.getState().completeJob(props.jobId, result);
 
+                // Detach successfully finished job from the parent asset, if any, so it is not reported as still processing.
+                useManagedAssetsStore
+                    .getState()
+                    .detachProcessingJob(job.asset.id, props.jobId);
+
                 // Hand over the result to the job's own done handler.
                 await job.onDone?.(result, job);
             },
@@ -81,11 +86,9 @@ export function ProcessingJobSocket(props: ProcessingJobSocketProps) {
                 useProcessingStore.getState().failJob(props.jobId, error);
 
                 // Detach the failed job from the parent asset, if any, so it is not reported as still processing.
-                if (job.parentAssetId) {
-                    useManagedAssetsStore
-                        .getState()
-                        .detachProcessingJob(job.parentAssetId, props.jobId);
-                }
+                useManagedAssetsStore
+                    .getState()
+                    .detachProcessingJob(job.asset.id, props.jobId);
 
                 // Hand over the error to the job's own fail handler.
                 await job.onFail?.(error, job);
