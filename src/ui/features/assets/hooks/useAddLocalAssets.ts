@@ -15,25 +15,16 @@ import {
     pushWarningNotification,
 } from "../../notifications/services/NotificationService";
 import { loggerUi } from "../../logger/services/UiLoggingService";
-import {
-    getFilenameWithoutExtension,
-    getFileSizeInBytes,
-} from "../../../utils/fileDataUtils";
+import { getFileSizeInBytes } from "../../../utils/fileDataUtils";
 import {
     MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES,
     MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES_AS_STRING,
 } from "../../processing/domain/constants";
 import { PREVIEW_DOWNSAMPLING_SIZE_THRESHOLD } from "../../processing/preview/domain/constants";
 import { useProcessingSettings } from "../../settings/hooks/useProcessingSettings";
-import { pickFilesIndicesByResolution } from "../../processing/resolution/domain/pickFileByResolution";
 import { useWindowsStore } from "../../viewer/windows/stores/WindowsStore";
 import { useStartFileProcessing } from "../../processing/hooks/useStartFileProcessing";
-import { parseChannelIndex } from "../../processing/channels/domain/parseChannelIndex";
-import {
-    addProcessedAssets,
-    readProcessedAssets,
-} from "../../processing/domain/processedAssetsHandling";
-import type { ProcessedAssetChoice } from "../../processing/domain/ProcessingJob";
+import { useStartOnLoadFileProcessing } from "../../processing/on-load/hooks/useStartOnLoadFileProcessing";
 
 export function useAddLocalAssets() {
     // Use managed assets.
@@ -48,6 +39,7 @@ export function useAddLocalAssets() {
     const { startFileProcessing } = useStartFileProcessing();
     const { startFileRequiredProcessing } = useStartFileRequiredProcessing();
     const { startPreviewFileProcessing } = useStartPreviewFileProcessing();
+    const { startFileOnLoadProcessing } = useStartOnLoadFileProcessing();
 
     // Use processing settings.
     const { getPerFormatProcessingSettings } = useProcessingSettings();
@@ -111,84 +103,12 @@ export function useAddLocalAssets() {
 
                 // On load processing has biggest priority.
                 if (result.onLoadProcessing) {
-                    const serializer = getPerFormatProcessingSettings(file.extension)
-                        .exportProcessing.serializatorType;
-
-                    await startFileProcessing(
+                    await startFileOnLoadProcessing(
                         file,
                         result.type === "Segmentation" ? "Segmentation" : "Volume",
-                        {
-                            volume_downsampling_strategy: getPerFormatProcessingSettings(
-                                file.extension,
-                            ).exportProcessing.volumeDownsamplingStrategy,
-                            segmentation_downsampling_strategy:
-                                getPerFormatProcessingSettings(file.extension)
-                                    .exportProcessing.segmentationDownsamplingStrategy,
-                            volume_serializer: serializer,
-                            segmentation_mask_serializer: serializer,
-                            segmentation_volume_serializer: serializer,
-                            segmentation_mesh_serializer: serializer,
-                            bundling_approach: "null",
-                        },
-                        newAsset.id,
-                        async (resultPaths, job) => {
-                            const outputFiles = await readProcessedAssets(
-                                resultPaths,
-                                job,
-                            );
-                            if (!outputFiles) {
-                                return;
-                            }
-
-                            const chosenIndices = pickFilesIndicesByResolution(
-                                outputFiles,
-                                getPerFormatProcessingSettings(file.extension)
-                                    .exportProcessing.resolution,
-                            );
-
-                            if (!chosenIndices) {
-                                loggerUi.warn(
-                                    `Handling processing for new added asset ${newAsset.name}: no files were picked as no file name contained resolution tag!`,
-                                );
-                                return;
-                            }
-
-                            const originalNameWithoutExtension =
-                                getFilenameWithoutExtension(file.name) ?? file.name;
-
-                            const choices: ProcessedAssetChoice[] =
-                                chosenIndices.length === 1
-                                    ? [
-                                          {
-                                              assetIndex: chosenIndices[0],
-                                              relativePath: result.relativePath,
-                                              name: `${originalNameWithoutExtension}.${serializer}`,
-                                              hidden: false,
-                                              kind: "OnLoad",
-                                              notify: true,
-                                          },
-                                      ]
-                                    : chosenIndices.map((i) => {
-                                          const channel = parseChannelIndex(
-                                              outputFiles[i].name,
-                                          );
-
-                                          return {
-                                              assetIndex: i,
-                                              relativePath: result.relativePath,
-                                              name: `${originalNameWithoutExtension}_channel${
-                                                  channel ? channel : crypto.randomUUID()
-                                              }.${serializer}`,
-                                              hidden: false,
-                                              kind: "OnLoad",
-                                              notify: true,
-                                          };
-                                      });
-
-                            await addProcessedAssets(job, outputFiles, choices);
-                        },
+                        newAsset,
+                        result.relativePath,
                     );
-
                     useWindowsStore.getState().openWindow("processing-jobs");
                 } else if (requiresProcessing) {
                     await startFileRequiredProcessing(
