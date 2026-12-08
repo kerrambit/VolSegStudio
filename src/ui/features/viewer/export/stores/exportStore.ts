@@ -33,6 +33,9 @@ type ExportStore = {
      */
     outputPath: string | undefined;
 
+    /**
+     * Name of the exported file.
+     */
     filename: string;
 
     /**

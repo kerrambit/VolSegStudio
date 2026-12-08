@@ -46,10 +46,10 @@ import { useRegimeStore } from "../../../regime/stores/regimeStore";
 
 /**
  * Runs the full export flow: shows the processing properties dialogue prefilled
- * with currently used Volume and Segmentation assets, starts processing jobs
- * for them (using paths resolved from `fileMappings.json`), and once all jobs
- * finish successfully, runs the final export which honors the chosen bundling.
- * @param startExportProcessing processing starter from `useWorkspaceManagement`
+ * with currently used Volume and Segmentation assets (that are suitable for processing),
+ * starts processing jobs for them (using paths resolved from `fileMappings.json`), and once all jobs
+ * finish successfully, runs the final export.
+ * @param startExportProcessing processing hook from `useStartFileProcessingForExport`
  */
 export async function runExportFlow(
     startExportProcessing: ReturnType<
@@ -75,12 +75,9 @@ export async function runExportFlow(
         useUserSettingsStore.getState().settings.export.processAllLocalAssets,
     );
 
-    const volumeAssets = assetsToProcess.filter(
-        (asset) => asset.type === "Volume" && checkOffersProcessing(asset.extension),
-    );
+    const volumeAssets = assetsToProcess.filter((asset) => asset.type === "Volume");
     const segmentationAssets = assetsToProcess.filter(
-        (asset) =>
-            asset.type === "Segmentation" && checkOffersProcessing(asset.extension),
+        (asset) => asset.type === "Segmentation",
     );
 
     // Let the user choose processing properties and the output folder.
@@ -300,17 +297,26 @@ async function continueExportAfterProcessing(
         return;
     }
 
-    const processedFiles = Array.from(jobResults.values()).flat();
     loggerUi.info(
-        `Export processing finished with output files: <${processedFiles.join(", ")}>.`,
+        `Export processing finished with output files: <${Array.from(jobResults.values())
+            .flat()
+            .join(", ")}>.`,
     );
 
-    // Pick the processed file matching the chosen target resolution for each asset.
-    const processedFilesByAsset = await collectProcessedFilesByAssetId(jobResults);
-
     // Run the story MVSX export with the current assets.
-    const assetsArray = Array.from(useManagedAssetsStore.getState().assets.values());
+    let assetsArray = Array.from(useManagedAssetsStore.getState().assets.values());
 
+    // Pick the processed file matching the chosen target resolution for each asset.
+    // TODO: make it clean function
+    const processedFilesByAsset = await collectProcessedFilesByAssetId(
+        jobResults,
+        assetsArray,
+    );
+
+    // Update assets array as collectProcessedFilesByAssetId is not clean and updated managed assets.
+    assetsArray = Array.from(useManagedAssetsStore.getState().assets.values());
+
+    // Replace hidden asset IDs by its parent IDs.
     const treeWithOnlyParentIds = replaceHiddenAssetIdsByItsParentIdInTree(
         regime.history.current().stateTree,
         assetsArray,
@@ -329,6 +335,7 @@ async function continueExportAfterProcessing(
         })),
     };
 
+    // Inject relative paths based on asset IDs.
     const treeWithRelativePaths = injectRelativePathsBasedOnAssetIdsIntoTree(
         treeWithSubstitutes,
         assetsArray,
@@ -348,8 +355,10 @@ async function continueExportAfterProcessing(
 
     if (result.success) {
         pushSuccessNotification(`Export ready! Saved into "${outputPath}".`);
+        loggerUi.info(`Export blob was saved into <${outputPath}>.`);
     } else {
         pushErrorNotification(result.error.message);
+        loggerUi.error(result.error.message);
     }
 
     exportState.resetExport();
@@ -360,25 +369,21 @@ async function continueExportAfterProcessing(
  * the file matching the chosen target resolution (clamped to the resolutions
  * actually available). Expects `..._r{N}_...` naming produced by the serializer.
  *
- * The file is picked by its name only, so just the single chosen file per job is
- * read and transferred over IPC. Reading all output files of all jobs at once
- * (which can easily reach gigabytes now that segmentations are downsampled too)
- * would crash the app.
- *
  * @param jobResults map of processing job ID -> result paths of processed files
+ * @param assets list of managed assets
  * @returns map of managed asset ID -> chosen processed file
  */
 async function collectProcessedFilesByAssetId(
     jobResults: Map<ProcessingJobId, string[]>,
+    assets: ManagedAsset[],
 ): Promise<Map<AssetId, AssetId>> {
     const exportState = useExportStore.getState();
     const targetResolution = exportState.targetResolution ?? "high";
 
-    const assets = Array.from(useManagedAssetsStore.getState().assets.values());
-
     const processedFilesByAssetId = new Map<AssetId, AssetId>();
     for (const [jobId, resultPaths] of jobResults) {
         const assetId = exportState.jobIdAssetIds.get(jobId);
+
         if (!assetId) {
             continue;
         }
@@ -397,6 +402,7 @@ async function collectProcessedFilesByAssetId(
             loggerUi.warn(
                 `No output files were produced for (export) processing job <${jobId}>!`,
             );
+            processedFilesByAssetId.set(managedAsset.id, managedAsset.id);
             continue;
         }
 
@@ -409,61 +415,80 @@ async function collectProcessedFilesByAssetId(
             targetResolution,
         );
 
-        let chosenPaths: string[];
+        if (pickedFiles && pickedFiles.length > 1) {
+            pushWarningNotification(
+                `Export processing for "${managedAsset.name}" produced multiple channels. We are not able to reference all of them onto one asset in index.mvsj, so we take the first one "${pickedFiles[0].name}".`,
+            );
+            loggerUi.warn(
+                `Export processing for <${managedAsset.name}> produced multiple channels. We are not able to reference all of them onto one asset in index.mvsj, so we take the first one <${pickedFiles[0].name}>.`,
+            );
+        }
+
+        let chosenPath: string;
         if (!pickedFiles) {
-            chosenPaths = [resultPaths[0]];
+            // No information about resolution.
+            pushWarningNotification(
+                `Export processing for "${managedAsset.name}" produced at least one file. However, none of them contains a resolution in the name. Will use original non-downsampled version.`,
+            );
+            loggerUi.warn(
+                `Export processing for <${managedAsset.name}> produced at least one file. However, none of them contains a resolution in the name. Will use original non-downsampled version.`,
+            );
+            processedFilesByAssetId.set(managedAsset.id, managedAsset.id);
+            continue;
         } else {
-            chosenPaths = pickedFiles.map((f) => {
-                return f.path;
-            });
-        }
-
-        for (const chosenPath of chosenPaths) {
-            // TODO: we do not have full `FileData` object here
-            const filesData = await window.electron.getFileData([chosenPath]);
-            if (filesData instanceof Error) {
-                loggerUi.error(
-                    `Unable to read processed export file <${chosenPath}>! Details: <${filesData.message}>.`,
-                );
-                pushErrorNotification(
-                    `Unable to read processed export file <${chosenPath}>! Will use original non-downsampled version of the file.`,
-                );
-                continue;
-            }
-
-            const chosenFile = filesData[0];
-
             // TODO: possible problem is when by any chance, we produce more channels for one file,
-            // TODO: then, the file from index.mvsj references the original file, but we have more channels
-            // TODO: currently, it won't crash for opening, but it will crash when adding new managed asset with the same name
-            // Register processed export file as new ManagedAsset and store in file mappings.
-            const newManagedAsset = useManagedAssetsStore
-                .getState()
-                .addLocalAssetWithExplicitName(
-                    chosenFile,
-                    getFilePathWithoutFile(managedAsset.relativePath),
-                    replaceFileExtension(managedAsset.name, chosenFile.extension),
-                    managedAsset.type,
-                    true,
-                );
-
-            if (!newManagedAsset) {
-                continue;
-            }
-
-            useFileMappingsStore
-                .getState()
-                .resolveAndStoreMapping(newManagedAsset.id, chosenFile.path);
-
-            processedFilesByAssetId.set(managedAsset.id, newManagedAsset.id);
+            // then, the file from index.mvsj references the original file, but we have more channels, thus
+            // temporary solution here is take the first file and push warning message
+            chosenPath = pickedFiles[0].path;
         }
+
+        const filesData = await window.electron.getFileData([chosenPath]);
+        if (filesData instanceof Error) {
+            loggerUi.error(
+                `Unable to read processed export file <${chosenPath}>! Details: <${filesData.message}>.`,
+            );
+            pushErrorNotification(
+                `Unable to read processed export file <${chosenPath}>! Will use original non-downsampled version of the file.`,
+            );
+            processedFilesByAssetId.set(managedAsset.id, managedAsset.id);
+            continue;
+        }
+
+        const chosenFile = filesData[0];
+
+        // Register processed export file as new ManagedAsset and store in file mappings.
+        const newManagedAsset = useManagedAssetsStore
+            .getState()
+            .addLocalAssetWithExplicitName(
+                chosenFile,
+                getFilePathWithoutFile(managedAsset.relativePath),
+                replaceFileExtension(managedAsset.name, chosenFile.extension),
+                managedAsset.type,
+                true,
+            );
+
+        if (!newManagedAsset) {
+            pushWarningNotification(
+                `New asset for export processing file "${chosenFile.name}" could not be created.`,
+            );
+            loggerUi.warn(
+                `New asset for export processing file <${chosenFile.name}> could not be created.`,
+            );
+            continue;
+        }
+
+        useFileMappingsStore
+            .getState()
+            .resolveAndStoreMapping(newManagedAsset.id, chosenFile.path);
+
+        processedFilesByAssetId.set(managedAsset.id, newManagedAsset.id);
     }
 
     return processedFilesByAssetId;
 }
 
 /**
- * Collects local Volume and Segmentation assets which are currently used in views.
+ * Collects local Volume and Segmentation assets which are currently used in views (whose `useCount` is greater than zero).
  * If `shouldProcessAllLocalVolSegAssets` is set to true, we bypass the condition `asset must be used in view` and we process all Vol/Seg assets.
  * Hidden assets (e.g. previews) used in views are resolved to their parent assets.
  *

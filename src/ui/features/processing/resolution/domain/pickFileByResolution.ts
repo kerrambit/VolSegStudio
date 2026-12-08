@@ -62,7 +62,7 @@ export function pickFilesIndicesByResolution<T extends { name: string }>(
  * Picks all files whose resolution index is closest to the wanted resolution.
  * @param files candidate files (must have a `name`)
  * @param resolution wanted resolution
- * @returns chosen files, or `undefined` if `files` is empty
+ * @returns chosen files, or `undefined` if `files` is empty or no file has a resolution in its name
  */
 export function pickFilesByResolution<T extends { name: string }>(
     files: T[],

@@ -4,6 +4,9 @@
  * @author Marek Eibel
  */
 
+import { loggerUi } from "../../features/logger/services/UiLoggingService";
+import { pushErrorNotification } from "../../features/notifications/services/NotificationService";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 import { getMolstar } from "./instance";
 import { type SerializedAssets, type Session } from "./types";
 
@@ -35,7 +38,12 @@ export async function restoreSessionState(session: Session) {
 
     restoreMVSXAssets(session.assets);
 
-    await molstar.managers.snapshot.setStateSnapshot(session.snapshotManagerState);
+    try {
+        await molstar.managers.snapshot.setStateSnapshot(session.snapshotManagerState);
+    } catch (error) {
+        pushErrorNotification(getErrorMessage(error));
+        loggerUi.error(getErrorMessage(error));
+    }
 
     await molstar.state.setSnapshot(session.snapshot);
 }
