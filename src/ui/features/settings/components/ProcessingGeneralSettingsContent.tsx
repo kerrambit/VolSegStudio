@@ -5,13 +5,11 @@
  */
 
 import { Checkbox, Divider, Paper, Select, Stack, Text } from "@mantine/core";
-import {
-    getDownsamplingStrategyOptions,
-    type DownsamplingStrategy,
-} from "../../processing/downsampling/domain/DownsamplingStrategy";
+import { type DownsamplingStrategy } from "../../processing/downsampling/domain/DownsamplingStrategy";
 import { getResolutionLevelOptions } from "../../processing/resolution/domain/ResolutionLevel";
 import { getSerializatorTypeOptions } from "../../processing/serializator/domain/SerializatorType";
 import { useProcessingSettings } from "../hooks/useProcessingSettings";
+import { DownsamplingStrategySelect } from "../../processing/downsampling/components/DownsamplingStrategySelect";
 
 export function ProcessingGeneralSettingsContent() {
     const { getGlobalProcessingSettings, setGlobalExportProcessingSettings } =
@@ -53,15 +51,13 @@ export function ProcessingGeneralSettingsContent() {
                 <Divider mb="md" />
 
                 <Stack gap="md" style={{ maxWidth: 480 }}>
-                    <Select
+                    <DownsamplingStrategySelect
                         label="Volume downsampling method"
                         description="Used when the export processes files of multiple formats within one processing call, or a format without its own per-format settings."
-                        data={getDownsamplingStrategyOptions()}
                         value={
                             getGlobalProcessingSettings().exportProcessing
                                 .volumeDownsamplingStrategy
                         }
-                        allowDeselect={false}
                         onChange={(value) =>
                             value &&
                             setGlobalExportProcessingSettings(
@@ -72,17 +68,15 @@ export function ProcessingGeneralSettingsContent() {
                                 getGlobalProcessingSettings().exportProcessing.resolution,
                             )
                         }
-                    />
+                    ></DownsamplingStrategySelect>
 
-                    <Select
+                    <DownsamplingStrategySelect
                         label="Segmentation downsampling method"
                         description="Used when the export processes files of multiple formats within one processing call, or a format without its own per-format settings."
-                        data={getDownsamplingStrategyOptions()}
                         value={
                             getGlobalProcessingSettings().exportProcessing
-                                .segmentationDownsamplingStrategy
+                                .volumeDownsamplingStrategy
                         }
-                        allowDeselect={false}
                         onChange={(value) =>
                             value &&
                             setGlobalExportProcessingSettings(
@@ -93,7 +87,7 @@ export function ProcessingGeneralSettingsContent() {
                                 getGlobalProcessingSettings().exportProcessing.resolution,
                             )
                         }
-                    />
+                    ></DownsamplingStrategySelect>
 
                     <Select
                         label="Resolution"

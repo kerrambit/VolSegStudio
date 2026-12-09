@@ -6,10 +6,10 @@
 
 import { Divider, Paper, Select, Stack, Text } from "@mantine/core";
 import { getAssetConfig } from "../../assets/domain/assetsDefinitions";
-import { getDownsamplingStrategyOptions } from "../../processing/downsampling/domain/DownsamplingStrategy";
 import { getResolutionLevelOptions } from "../../processing/resolution/domain/ResolutionLevel";
 import { getSerializatorTypeOptions } from "../../processing/serializator/domain/SerializatorType";
 import { useProcessingSettings } from "../hooks/useProcessingSettings";
+import { DownsamplingStrategySelect } from "../../processing/downsampling/components/DownsamplingStrategySelect";
 
 interface PerFormatProcessingSettingsPaperProps {
     /**
@@ -36,7 +36,6 @@ export function PerFormatProcessingSettingsPaper({
     }
 
     const requiresProcessing = definition.requiresProcessing;
-    const downsamplingMethodOptions = getDownsamplingStrategyOptions();
     const resolutionOptions = getResolutionLevelOptions();
     const serializatorTypeOptions = getSerializatorTypeOptions();
 
@@ -67,12 +66,10 @@ export function PerFormatProcessingSettingsPaper({
                             allowDeselect={false}
                             disabled
                         />
-                        <Select
+                        <DownsamplingStrategySelect
                             label="Volume downsampling method"
                             description="Applied when the file cannot be opened directly and must be processed."
-                            data={downsamplingMethodOptions}
                             value={entry.requireProcessing.volumeDownsamplingStrategy}
-                            allowDeselect={false}
                             onChange={(value) =>
                                 value &&
                                 setPerFormatRequireProcessingDownsamplingMethod(
@@ -83,15 +80,11 @@ export function PerFormatProcessingSettingsPaper({
                                     entry.requireProcessing.resolution,
                                 )
                             }
-                        />
-                        <Select
+                        ></DownsamplingStrategySelect>
+                        <DownsamplingStrategySelect
                             label="Segmentation downsampling method"
                             description="Applied when the file cannot be opened directly and must be processed."
-                            data={downsamplingMethodOptions}
-                            value={
-                                entry.requireProcessing.segmentationDownsamplingStrategy
-                            }
-                            allowDeselect={false}
+                            value={entry.requireProcessing.volumeDownsamplingStrategy}
                             onChange={(value) =>
                                 value &&
                                 setPerFormatRequireProcessingDownsamplingMethod(
@@ -101,7 +94,7 @@ export function PerFormatProcessingSettingsPaper({
                                     entry.requireProcessing.resolution,
                                 )
                             }
-                        />
+                        ></DownsamplingStrategySelect>
                         <Select
                             label="Resolution"
                             description="Resolution of the asset after the required processing."
@@ -135,12 +128,9 @@ export function PerFormatProcessingSettingsPaper({
                     allowDeselect={false}
                     disabled
                 />
-
-                <Select
+                <DownsamplingStrategySelect
                     label="Volume downsampling method"
-                    data={downsamplingMethodOptions}
                     value={entry.previewProcessing.volumeDownsamplingStrategy}
-                    allowDeselect={false}
                     onChange={(value) =>
                         value &&
                         setPerFormatPreviewProcessingSettings(
@@ -150,13 +140,10 @@ export function PerFormatProcessingSettingsPaper({
                             entry.previewProcessing.resolution,
                         )
                     }
-                />
-
-                <Select
+                ></DownsamplingStrategySelect>
+                <DownsamplingStrategySelect
                     label="Segmentation downsampling method"
-                    data={downsamplingMethodOptions}
                     value={entry.previewProcessing.segmentationDownsamplingStrategy}
-                    allowDeselect={false}
                     onChange={(value) =>
                         value &&
                         setPerFormatPreviewProcessingSettings(
@@ -166,8 +153,7 @@ export function PerFormatProcessingSettingsPaper({
                             entry.previewProcessing.resolution,
                         )
                     }
-                />
-
+                ></DownsamplingStrategySelect>
                 <Select
                     label="Resolution"
                     description="Resolution of the created preview."
@@ -199,13 +185,10 @@ export function PerFormatProcessingSettingsPaper({
                     allowDeselect={false}
                     disabled
                 />
-
-                <Select
+                <DownsamplingStrategySelect
                     label="Volume downsampling method"
                     description="Used when the export processes only files of this format. Or when working with Process-On-Load workflow (see Settings - Processing)."
-                    data={downsamplingMethodOptions}
                     value={entry.exportProcessing.volumeDownsamplingStrategy}
-                    allowDeselect={false}
                     onChange={(value) =>
                         value &&
                         setPerFormatExportProcessingSettings(
@@ -215,14 +198,11 @@ export function PerFormatProcessingSettingsPaper({
                             entry.exportProcessing.resolution,
                         )
                     }
-                />
-
-                <Select
+                ></DownsamplingStrategySelect>
+                <DownsamplingStrategySelect
                     label="Segmentation downsampling method"
                     description="Used when the export processes only files of this format. Or when working with Process-On-Load workflow (see Settings - Processing)."
-                    data={downsamplingMethodOptions}
                     value={entry.exportProcessing.segmentationDownsamplingStrategy}
-                    allowDeselect={false}
                     onChange={(value) =>
                         value &&
                         setPerFormatExportProcessingSettings(
@@ -232,8 +212,7 @@ export function PerFormatProcessingSettingsPaper({
                             entry.exportProcessing.resolution,
                         )
                     }
-                />
-
+                ></DownsamplingStrategySelect>
                 <Select
                     label="Resolution"
                     description="Resolution of the processed volume embedded into the export."

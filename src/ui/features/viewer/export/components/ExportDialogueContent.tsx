@@ -23,10 +23,7 @@ import {
     getDownsamplingLevelOptions,
     type DownsamplingLevel,
 } from "../../../processing/downsampling/domain/DownsamplingLevel";
-import {
-    getDownsamplingStrategyOptions,
-    type DownsamplingStrategy,
-} from "../../../processing/downsampling/domain/DownsamplingStrategy";
+import { type DownsamplingStrategy } from "../../../processing/downsampling/domain/DownsamplingStrategy";
 import type { SerializerKind } from "../../../processing/serializer/domain/SerializerKind";
 import { WarningMessage } from "../../../../components/common/messages/WarningMessage";
 import { UiLocalStorageService } from "../../../persistence/services/UiLocalStorageService";
@@ -34,6 +31,7 @@ import { FileOverrideWarningMessage } from "./FileOverrideWarningMessage";
 import type { ProcessVolumeRequestWithoutFilepathsAndBundlingApproach } from "../../../processing/api/volume/ProcessVolumeRequest";
 import { useRegimeStore } from "../../../regime/stores/regimeStore";
 import { GhostButton } from "../../../../components/common/buttons/GhostButton";
+import { DownsamplingStrategySelect } from "../../../processing/downsampling/components/DownsamplingStrategySelect";
 
 /**
  * Result of the export processing properties dialogue.
@@ -165,7 +163,6 @@ export function ExportDialogueContent({
         useState<DownsamplingStrategy>(
             effectiveExportProcessing.segmentationDownsamplingMethod,
         );
-    const downsamplingStrategyOptions = getDownsamplingStrategyOptions();
 
     const [targetResolution, setTargetResolution] = useState<ResolutionLevel>(
         effectiveExportProcessing.resolution,
@@ -458,23 +455,15 @@ export function ExportDialogueContent({
                                     </div>
 
                                     {showAdvancedExportOptions ? (
-                                        <Select
+                                        <DownsamplingStrategySelect
                                             label="Volume downsampling strategy:"
-                                            data={downsamplingStrategyOptions}
                                             value={volumeDownsamplingStrategy}
-                                            allowDeselect={false}
                                             onChange={(value) =>
                                                 setVolumeDownsamplingStrategy(
                                                     value as DownsamplingStrategy,
                                                 )
                                             }
-                                            placeholder="Select a strategy..."
-                                            size="sm"
-                                            comboboxProps={{
-                                                withinPortal: true,
-                                                zIndex: 10000,
-                                            }}
-                                        />
+                                        ></DownsamplingStrategySelect>
                                     ) : (
                                         <div
                                             style={{
@@ -513,24 +502,16 @@ export function ExportDialogueContent({
                                                     }}
                                                 />
                                             ) : (
-                                                <Select
-                                                    label="Downsampling strategy:"
-                                                    data={downsamplingStrategyOptions}
+                                                <DownsamplingStrategySelect
+                                                    label="Volume downsampling strategy:"
+                                                    disabled={!enableVolumeDownsampling}
                                                     value={volumeDownsamplingStrategy}
-                                                    allowDeselect={false}
                                                     onChange={(value) =>
                                                         setVolumeDownsamplingStrategy(
                                                             value as DownsamplingStrategy,
                                                         )
                                                     }
-                                                    placeholder="Select a strategy..."
-                                                    size="sm"
-                                                    disabled={!enableVolumeDownsampling}
-                                                    comboboxProps={{
-                                                        withinPortal: true,
-                                                        zIndex: 10000,
-                                                    }}
-                                                />
+                                                ></DownsamplingStrategySelect>
                                             )}
                                         </div>
                                     )}
@@ -590,23 +571,15 @@ export function ExportDialogueContent({
                                     </div>
 
                                     {showAdvancedExportOptions ? (
-                                        <Select
+                                        <DownsamplingStrategySelect
                                             label="Segmentation downsampling strategy:"
-                                            data={downsamplingStrategyOptions}
                                             value={segmentationDownsamplingStrategy}
-                                            allowDeselect={false}
                                             onChange={(value) =>
                                                 setSegmentationDownsamplingStrategy(
                                                     value as DownsamplingStrategy,
                                                 )
                                             }
-                                            placeholder="Select a strategy..."
-                                            size="sm"
-                                            comboboxProps={{
-                                                withinPortal: true,
-                                                zIndex: 10000,
-                                            }}
-                                        />
+                                        ></DownsamplingStrategySelect>
                                     ) : (
                                         <div
                                             style={{
@@ -647,28 +620,20 @@ export function ExportDialogueContent({
                                                     }}
                                                 />
                                             ) : (
-                                                <Select
-                                                    label="Downsampling strategy:"
-                                                    data={downsamplingStrategyOptions}
+                                                <DownsamplingStrategySelect
+                                                    label="Segmentation downsampling strategy:"
                                                     value={
                                                         segmentationDownsamplingStrategy
                                                     }
-                                                    allowDeselect={false}
+                                                    disabled={
+                                                        !enableSegmentationDownsampling
+                                                    }
                                                     onChange={(value) =>
                                                         setSegmentationDownsamplingStrategy(
                                                             value as DownsamplingStrategy,
                                                         )
                                                     }
-                                                    placeholder="Select a strategy..."
-                                                    size="sm"
-                                                    disabled={
-                                                        !enableSegmentationDownsampling
-                                                    }
-                                                    comboboxProps={{
-                                                        withinPortal: true,
-                                                        zIndex: 10000,
-                                                    }}
-                                                />
+                                                ></DownsamplingStrategySelect>
                                             )}
                                         </div>
                                     )}
