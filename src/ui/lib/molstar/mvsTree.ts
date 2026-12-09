@@ -252,9 +252,9 @@ export function injectRelativePathsBasedOnAssetIdsIntoTree(
  * Replaces IDs of `hidden` assets by its parent ID, if any. Assets not-`hidden` are left untouched.
  * Useful before exporting or saving the MVS file.
  *
- * @param stateTree The current MVS source tree
- * @param assets Array of currently managed assets
- * @returns A new, immutable MVSData tree
+ * @param stateTree current MVS source tree
+ * @param assets array of currently managed assets
+ * @returns new, immutable MVSData tree
  */
 export function replaceHiddenAssetIdsByItsParentIdInTree(
     stateTree: MVSData_States,

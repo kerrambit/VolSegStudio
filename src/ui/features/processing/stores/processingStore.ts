@@ -7,8 +7,9 @@
 import { create } from "zustand";
 import type {
     ProcessingJob,
+    ProcessingJobDoneHandler,
+    ProcessingJobFailHandler,
     ProcessingJobId,
-    ProcessingJobPurpose,
     ProcessingResultAssetType,
 } from "../domain/ProcessingJob";
 import { loggerUi } from "../../logger/services/UiLoggingService";
@@ -18,19 +19,11 @@ export type ProcessingState = Map<ProcessingJobId, ProcessingJob>;
 export type ProcessingStore = {
     jobs: ProcessingState;
     startJob: (
-        file: FileData,
         jobId: ProcessingJobId,
+        asset: ManagedAsset,
         assetType: ProcessingResultAssetType,
-        purpose: ProcessingJobPurpose,
-        parentAssetId?: AssetId,
-        chooseAssetsFunction?: (assets: FileData[]) => {
-            assetIndex: number;
-            relativePath: string;
-            name: string;
-            hidden: boolean;
-            kind: ManagedAssetChildKind;
-            notify: boolean;
-        }[],
+        onDone?: ProcessingJobDoneHandler,
+        onFail?: ProcessingJobFailHandler,
     ) => void;
     updateJobStage: (jobId: ProcessingJobId, stage: string) => boolean;
     completeJob: (jobId: ProcessingJobId, resultPaths: string[]) => boolean;
@@ -43,32 +36,23 @@ export const useProcessingStore = create<ProcessingStore>((set, get) => ({
     jobs: new Map(),
 
     startJob: (
-        file: FileData,
         jobId: ProcessingJobId,
+        asset: ManagedAsset,
         assetType: ProcessingResultAssetType,
-        purpose: ProcessingJobPurpose,
-        parentAssetId?: AssetId,
-        chooseAssetsFunction?: (assets: FileData[]) => {
-            assetIndex: number;
-            relativePath: string;
-            name: string;
-            hidden: boolean;
-            kind: ManagedAssetChildKind;
-            notify: boolean;
-        }[],
+        onDone?: ProcessingJobDoneHandler,
+        onFail?: ProcessingJobFailHandler,
     ) => {
         const currentJobs = get().jobs;
 
         const newMap = new Map(currentJobs);
         newMap.set(jobId, {
             jobId: jobId,
-            file,
+            asset,
             assetType: assetType,
-            purpose,
             status: "Running",
             stages: [],
-            parentAssetId: parentAssetId,
-            chooseAssetsFunction: chooseAssetsFunction,
+            onDone: onDone,
+            onFail: onFail,
         });
         set({ jobs: newMap });
     },

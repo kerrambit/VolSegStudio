@@ -12,22 +12,19 @@ import { useStartFileRequiredProcessing } from "../../processing/require/hooks/u
 import type { AddLocalAssetDialogueReturnType } from "../components/AddLocalAssetDialogueContent";
 import {
     pushErrorNotification,
-    pushInfoNotification,
+    pushWarningNotification,
 } from "../../notifications/services/NotificationService";
 import { loggerUi } from "../../logger/services/UiLoggingService";
-import {
-    getFilenameWithoutExtension,
-    getFileSizeInBytes,
-} from "../../../utils/fileDataUtils";
+import { getFileSizeInBytes } from "../../../utils/fileDataUtils";
 import {
     MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES,
     MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES_AS_STRING,
 } from "../../processing/domain/constants";
 import { PREVIEW_DOWNSAMPLING_SIZE_THRESHOLD } from "../../processing/preview/domain/constants";
 import { useProcessingSettings } from "../../settings/hooks/useProcessingSettings";
-import { pickFileIndexByResolution } from "../../processing/resolution/domain/pickFileByResolution";
 import { useWindowsStore } from "../../viewer/windows/stores/WindowsStore";
 import { useStartFileProcessing } from "../../processing/hooks/useStartFileProcessing";
+import { useStartOnLoadFileProcessing } from "../../processing/on-load/hooks/useStartOnLoadFileProcessing";
 
 export function useAddLocalAssets() {
     // Use managed assets.
@@ -42,6 +39,7 @@ export function useAddLocalAssets() {
     const { startFileProcessing } = useStartFileProcessing();
     const { startFileRequiredProcessing } = useStartFileRequiredProcessing();
     const { startPreviewFileProcessing } = useStartPreviewFileProcessing();
+    const { startFileOnLoadProcessing } = useStartOnLoadFileProcessing();
 
     // Use processing settings.
     const { getPerFormatProcessingSettings } = useProcessingSettings();
@@ -69,21 +67,20 @@ export function useAddLocalAssets() {
                 const resolvedPath = await resolveAndStoreMapping(newAsset.id, file.path);
                 if (!resolvedPath) {
                     pushErrorNotification(
-                        `Failed to store file mapping for asset "${result.relativePath}${file.name}"! Export and further processing of this asset may not work.`,
+                        `Failed to store file mapping for asset "${result.relativePath}${file.name}"! Export and further processing of this asset may not work as expected.`,
                     );
                     loggerUi.error(
-                        `Failed to store file mapping for asset "${result.relativePath}${file.name}"!`,
+                        `Failed to store file mapping for asset <${result.relativePath}${file.name}>!`,
                     );
                 }
 
-                // Large volume assets which offer processing are automatically downsampled into a preview using the nearest algorithm.
                 const contentSizeInBytes = getFileSizeInBytes(file);
 
                 if (
                     contentSizeInBytes < MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES &&
                     requiresProcessing
                 ) {
-                    pushInfoNotification(
+                    pushWarningNotification(
                         `File "${file.name}" requires processing, but its size is too small (< ${MINIMAL_FILE_SIZE_TO_PROCESS_IN_BYTES_AS_STRING}) to use standart processing. Therefore, the file will be skipped.`,
                     );
                     continue;
@@ -105,66 +102,25 @@ export function useAddLocalAssets() {
 
                 // On load processing has biggest priority.
                 if (result.onLoadProcessing) {
-                    await startFileProcessing(
-                        file,
+                    await startFileOnLoadProcessing(
+                        resolvedPath ?? file.path,
+                        newAsset,
                         result.type === "Segmentation" ? "Segmentation" : "Volume",
-                        {
-                            volume_downsampling_strategy: getPerFormatProcessingSettings(
-                                file.extension,
-                            ).exportProcessing.volumeDownsamplingStrategy,
-                            segmentation_downsampling_strategy:
-                                getPerFormatProcessingSettings(
-                                    file.extension,
-                                ).exportProcessing.segmentationDownsamplingStrategy,
-                            volume_serializer: "mrc",
-                            segmentation_mask_serializer: "mrc",
-                            segmentation_volume_serializer: "mrc",
-                            segmentation_mesh_serializer: "mrc",
-                            bundling_approach: "null",
-                        },
-                        "Asset",
-                        newAsset.id,
-                        (outputFiles: FileData[]) => {
-                            if (!outputFiles || outputFiles.length === 0) {
-                                return [];
-                            }
-
-                            const chosenIndex = pickFileIndexByResolution(
-                                outputFiles,
-                                getPerFormatProcessingSettings(file.extension)
-                                    .exportProcessing.resolution,
-                            );
-
-                            const originalNameWithoutExtension =
-                                getFilenameWithoutExtension(file.name) ?? file.name;
-                            const name = `${originalNameWithoutExtension}.mrc`;
-
-                            return [
-                                {
-                                    assetIndex: chosenIndex,
-                                    relativePath: result.relativePath,
-                                    name: name,
-                                    hidden: false,
-                                    kind: "NecessaryConversion",
-                                    notify: true,
-                                },
-                            ];
-                        },
+                        result.relativePath,
                     );
-
                     useWindowsStore.getState().openWindow("processing-jobs");
                 } else if (requiresProcessing) {
                     await startFileRequiredProcessing(
-                        file,
-                        result.type === "Segmentation" ? "Segmentation" : "Volume",
+                        resolvedPath ?? file.path,
                         newAsset,
+                        result.type === "Segmentation" ? "Segmentation" : "Volume",
                         result.relativePath,
                     );
                 } else {
                     await startPreviewFileProcessing(
-                        file,
-                        result.type === "Segmentation" ? "Segmentation" : "Volume",
+                        resolvedPath ?? file.path,
                         newAsset,
+                        result.type === "Segmentation" ? "Segmentation" : "Volume",
                         result.relativePath,
                     );
                 }

@@ -91,12 +91,15 @@ export function useProcessingSettings() {
         extension: string,
         volumeDownsamplingStrategy: DownsamplingStrategy,
         segmentationDownsamplingStrategy: DownsamplingStrategy,
+        resolution: ResolutionLevel,
     ) => {
         updatePerFormatEntry(extension, (entry) => ({
             ...entry,
             requireProcessing: {
+                ...entry.requireProcessing,
                 volumeDownsamplingStrategy,
                 segmentationDownsamplingStrategy,
+                resolution,
             },
         }));
     };
@@ -110,6 +113,7 @@ export function useProcessingSettings() {
         updatePerFormatEntry(extension, (entry) => ({
             ...entry,
             previewProcessing: {
+                ...entry.previewProcessing,
                 volumeDownsamplingStrategy,
                 segmentationDownsamplingStrategy,
                 resolution,
@@ -126,6 +130,7 @@ export function useProcessingSettings() {
         updatePerFormatEntry(extension, (entry) => ({
             ...entry,
             exportProcessing: {
+                ...entry.exportProcessing,
                 volumeDownsamplingStrategy,
                 segmentationDownsamplingStrategy,
                 resolution,

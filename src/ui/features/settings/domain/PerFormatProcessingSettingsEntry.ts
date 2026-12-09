@@ -6,19 +6,24 @@
 
 import type { DownsamplingStrategy } from "../../processing/downsampling/domain/DownsamplingStrategy";
 import type { ResolutionLevel } from "../../processing/resolution/domain/ResolutionLevel";
+import type { SerializatorType } from "../../processing/serializator/domain/SerializatorType";
 
 export type PerFormatProcessingSettingsEntry = {
     extension: string;
     requireProcessing: {
+        serializatorType: SerializatorType;
         volumeDownsamplingStrategy: DownsamplingStrategy;
         segmentationDownsamplingStrategy: DownsamplingStrategy;
+        resolution: ResolutionLevel;
     };
     previewProcessing: {
+        serializatorType: SerializatorType;
         volumeDownsamplingStrategy: DownsamplingStrategy;
         segmentationDownsamplingStrategy: DownsamplingStrategy;
         resolution: ResolutionLevel;
     };
     exportProcessing: {
+        serializatorType: SerializatorType;
         volumeDownsamplingStrategy: DownsamplingStrategy;
         segmentationDownsamplingStrategy: DownsamplingStrategy;
         resolution: ResolutionLevel;

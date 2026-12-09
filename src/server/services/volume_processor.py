@@ -116,12 +116,14 @@ class Preprocessor:
                 .add_volume_converter(volsegtools.NGFFConverter())
                 .add_volume_converter(volsegtools.ImarisConverter())
                 .add_volume_converter(volsegtools.CIFConverter())
+                .add_volume_converter(volsegtools.CZIConverter())
                 .add_segmentation_converter(volsegtools.MeshConverter())
                 .add_segmentation_converter(volsegtools.NiiConverter())
                 .add_segmentation_converter(volsegtools.MRCConverter())
                 .add_segmentation_converter(volsegtools.SFFConverter())
                 .add_segmentation_converter(volsegtools.VRMLConverter())
                 .add_segmentation_converter(volsegtools.CIFConverter())
+                .add_segmentation_converter(volsegtools.CZIConverter())
                 .set_downsampling_strategy(
                     Preprocessor.get_downsampling_strategy(
                         volume_downsampling_strategy
@@ -200,6 +202,8 @@ class Preprocessor:
                 volume_downsampling_strategy == DownsamplignAlgorithmKind.NULL
             ):  # TODO: should we check here only volume strategy?
                 builder.keep_original(True)
+            else:
+                builder.keep_original(False)
 
             # Lower size threshold for keeping resolutions: 5 KB (= 5,000 bytes).
             builder.set_downsampling_size_threshold(volsegtools.Bytes("5KB"))

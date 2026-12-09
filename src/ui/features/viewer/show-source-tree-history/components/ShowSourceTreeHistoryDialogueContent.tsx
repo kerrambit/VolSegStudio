@@ -5,16 +5,10 @@
  */
 
 import { useMemo } from "react";
-import { Button, Text } from "@mantine/core";
+import { Text } from "@mantine/core";
 import { useRegimeStore } from "../../../regime/stores/regimeStore";
 
-interface ShowSourceTreeHistoryDialogueContentProps {
-    close: () => void;
-}
-
-export function ShowSourceTreeHistoryDialogueContent({
-    close,
-}: ShowSourceTreeHistoryDialogueContentProps) {
+export function ShowSourceTreeHistoryDialogueContent() {
     // Use regime.
     const regime = useRegimeStore((state) => state.regime);
 
@@ -54,21 +48,6 @@ export function ShowSourceTreeHistoryDialogueContent({
                     </Text>
                 );
             })}
-
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "center",
-                }}
-            >
-                <Button
-                    variant="filled"
-                    title="Closes the dialogue window."
-                    onClick={close}
-                >
-                    OK
-                </Button>
-            </div>
         </div>
     );
 }

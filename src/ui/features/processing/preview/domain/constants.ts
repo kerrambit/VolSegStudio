@@ -6,6 +6,7 @@
 
 import type { DownsamplingStrategy } from "../../downsampling/domain/DownsamplingStrategy";
 import type { ResolutionLevel } from "../../resolution/domain/ResolutionLevel";
+import type { SerializatorType } from "../../serializator/domain/SerializatorType";
 
 /**
  * Assets with content larger than this threshold (in bytes) are automatically downsampled into a preview using the nearest algorithm.
@@ -18,3 +19,5 @@ export const DEFAULT_PREVIEW_SEGMENTATION_DOWNSAMPLING_STRATEGY: DownsamplingStr
     "nearest";
 
 export const DEFAULT_PREVIEW_RESOLUTION_LEVEL: ResolutionLevel = "low";
+
+export const DEFAULT_PREVIEW_SERIALIZATOR_TYPE: SerializatorType = "mrc";

@@ -28,12 +28,15 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
     // Use processing.
     const clearJob = useProcessingStore((state) => state.clearJob);
     const isJobActive = job.status === "Running";
+    const isFinished = job.status !== "Running";
 
     // Derived job outcome flags.
-    const hasResultFiles = (job.resultPaths?.length ?? 0) > 0;
+    const resultPaths = job.status === "Success" ? job.resultPaths : undefined;
+    const hasResultFiles = (resultPaths?.length ?? 0) > 0;
     const isSuccess = job.status === "Success" && hasResultFiles;
     const isWarning = job.status === "Success" && !hasResultFiles;
     const isError = job.status === "Error";
+    const errorMessage = job.status === "Error" ? job.errorMessage : undefined;
 
     const [isStagesListExpanded, setStagesListExpanded] = useState(
         UiLocalStorageService.ProcessingJobs.getJobExpandedState(job.jobId),
@@ -69,9 +72,9 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                 <Text
                     size="md"
                     fw={700}
-                    title={`Purpose of this processing was: "${job.purpose}".`}
+                    title={`Path of the processed file: ${job.asset.name}`}
                 >
-                    {job.file.name}
+                    {job.asset.name}
                 </Text>
 
                 <div
@@ -128,7 +131,7 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                                 ? job.stages.at(job.stages.length - 1)
                                 : undefined
                         }
-                        isJobFinished={job.status !== "Running"}
+                        isJobFinished={isFinished}
                     />
                 </Collapse>
 
@@ -144,14 +147,14 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                         title="Shows processed files."
                         onClick={async () => {
                             await useDialogueStore.getState().showDialogue({
-                                title: `Processed files of file ${job.file.name}`,
+                                title: `Processed files of file ${job.asset.name}`,
                                 width: "600px",
                                 showCloseButton: true,
                                 content: (close) => (
                                     <SimpleDialogueContent
                                         close={close}
                                         title="Processed files"
-                                        message={job.resultPaths
+                                        message={resultPaths
                                             ?.map(
                                                 (path) => `${path.split(/[\\/]/).pop()}`,
                                             )
@@ -172,14 +175,14 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                         title="Shows warning details."
                         onClick={async () => {
                             await useDialogueStore.getState().showDialogue({
-                                title: `Processing warning of file ${job.file.name}`,
+                                title: `Processing warning of file ${job.asset.name}`,
                                 width: "600px",
                                 showCloseButton: true,
                                 content: (close) => (
                                     <SimpleDialogueContent
                                         close={close}
                                         title="No output files"
-                                        message={`Processing of "${job.file.name}" finished, but no output files were produced. Please check the input file and the processing settings, then try again.`}
+                                        message={`Processing of "${job.asset.name}" finished, but no output files were produced. Please check the input file and the processing settings, then try again.`}
                                     />
                                 ),
                             });
@@ -196,13 +199,13 @@ export function ProcessingJobCard({ job }: ProcessingJobCardProps) {
                         title="Shows error details."
                         onClick={async () => {
                             await useDialogueStore.getState().showDialogue({
-                                title: `Processing error of file ${job.file.name}`,
+                                title: `Processing error of file ${job.asset.name}`,
                                 width: "800px",
                                 showCloseButton: true,
                                 content: (close) => (
                                     <ErrorDialogueContent
                                         close={close}
-                                        message={job.errorMessage}
+                                        message={errorMessage}
                                     />
                                 ),
                             });

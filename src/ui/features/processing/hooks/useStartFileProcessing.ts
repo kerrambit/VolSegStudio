@@ -10,7 +10,10 @@ import { loggerUi } from "../../logger/services/UiLoggingService";
 import { useManagedAssetsStore } from "../../assets/stores/managedAssetsStore";
 import type { ProcessVolumeRequestWithoutFilepaths } from "../api/volume/ProcessVolumeRequest";
 import { useProcessVolume } from "../api/volume/useProcessVolume";
-import type { ProcessingJobPurpose } from "../domain/ProcessingJob";
+import type {
+    ProcessingJobDoneHandler,
+    ProcessingJobFailHandler,
+} from "../domain/ProcessingJob";
 import { useProcessingStore } from "../stores/processingStore";
 import { useProcessingTemporaryDirectory } from "../temporary_directory/hooks/useProcessingTemporaryDirectory";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
@@ -23,19 +26,12 @@ export function useStartFileProcessing() {
     // TODO: code smell, we do not want to use directly api request, create facade object
     const startFileProcessing = useCallback(
         async (
-            fileToProcess: FileData,
-            type: "Volume" | "Segmentation",
+            path: string,
+            asset: ManagedAsset,
+            assetType: "Volume" | "Segmentation",
             properties: ProcessVolumeRequestWithoutFilepaths,
-            purpose: ProcessingJobPurpose,
-            parentAssetId?: AssetId,
-            chooseAssetsFunction?: (assets: FileData[]) => {
-                assetIndex: number;
-                relativePath: string;
-                name: string;
-                hidden: boolean;
-                kind: ManagedAssetChildKind;
-                notify: boolean;
-            }[],
+            onDone?: ProcessingJobDoneHandler,
+            onFail?: ProcessingJobFailHandler,
         ) => {
             const temporaryDirectory = getProcessingTemporaryDirectory();
 
@@ -43,35 +39,26 @@ export function useStartFileProcessing() {
                 const result = await processVolume.mutateAsync({
                     ...properties,
                     temporary_directory: temporaryDirectory,
-                    volume_filepaths: [fileToProcess.path],
+                    volume_filepaths: [path],
                     segmentations_filepaths: [],
                 });
 
                 useProcessingStore
                     .getState()
-                    .startJob(
-                        fileToProcess,
-                        result.job_id,
-                        type,
-                        purpose,
-                        parentAssetId,
-                        chooseAssetsFunction,
-                    );
+                    .startJob(result.job_id, asset, assetType, onDone, onFail);
 
-                if (parentAssetId) {
-                    useManagedAssetsStore
-                        .getState()
-                        .attachProcessingJob(parentAssetId, result.job_id);
-                }
+                useManagedAssetsStore
+                    .getState()
+                    .attachProcessingJob(asset.id, result.job_id);
 
                 loggerUi.info(`Processing job <${result.job_id}> has started.`);
             } catch (error) {
                 const message = getErrorMessage(error);
                 pushErrorNotification(
-                    `Processing of file "${fileToProcess.name}" could not be started, because: "${message}"! You might need to restart the application and try processing once more.`,
+                    `Processing of file "${asset.name}" could not be started! You might need to restart the application and try processing once more.`,
                 );
                 loggerUi.error(
-                    `Processing of file "${fileToProcess.path}" failed! See details: <${message}>.`,
+                    `Processing of asset <${asset.id}> on path <${path}> failed! See details: <${message}>.`,
                 );
             }
         },

@@ -22,6 +22,7 @@ import { pushInfoNotification } from "../../../../notifications/services/Notific
 import { useAppearance } from "../../../../apperance/hooks/useAppearance";
 import { StructureTab } from "../../structure/components/StructureTab";
 import { VolumeTab } from "../../volume/components/VolumeTab";
+import { useProcessingStore } from "../../../../processing/stores/processingStore";
 
 interface AssetBuilderCardProps {
     viewKey: string;
@@ -89,9 +90,20 @@ export function AssetBuilderCard({
     // Use apperance.
     const { colorTheme } = useAppearance();
 
+    // Use jobs.
+    const jobs = useProcessingStore((state) => state.jobs);
+    const isAnyJobRunning = asset.processingJobIds.some(
+        (id) => jobs.get(id)?.status === "Running",
+    );
+
     // Store active tab.
     const [activeTab, setActiveTab] = useState<TabType>(() => {
-        const tabFromDefinition = getPrioritizedRenderStrategy(asset.extension); // We can ignore if extension is "unknown" here as we won't even allow user to expand the card.
+        const tabFromDefinition = getPrioritizedRenderStrategy(
+            asset.extension,
+            asset.type === "Volume" || asset.type === "Segmentation"
+                ? "volume"
+                : "structure",
+        ); // We can ignore if extension is "unknown" here as we won't even allow user to expand the card.
         return tabFromDefinition;
     });
 
@@ -142,7 +154,7 @@ export function AssetBuilderCard({
                         {asset.tag}
                     </Text>
                     {asset.relativePath}
-                    {asset.processingJobIds.length > 0 && (
+                    {isAnyJobRunning && (
                         <Badge
                             size="xs"
                             title="Preview quality asset is being proccessed at the moment."
@@ -184,7 +196,7 @@ export function AssetBuilderCard({
                             : ""
                     }
                     checked={isSelected}
-                    disabled={!isSupported || asset.processingJobIds.length > 0}
+                    disabled={!isSupported || isAnyJobRunning}
                     onChange={(e) => onToggleSelect(e.currentTarget.checked, activeTab)}
                     onClick={(e) => e.stopPropagation()}
                     mr="sm"

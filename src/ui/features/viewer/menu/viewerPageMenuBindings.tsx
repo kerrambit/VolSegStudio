@@ -411,9 +411,7 @@ export function bindViewerMenu(): Menu {
                         showCloseButton: true,
                         width: "1000px",
                         maxWidth: "1400px",
-                        content: (close) => (
-                            <ShowSourceTreeHistoryDialogueContent close={close} />
-                        ),
+                        content: () => <ShowSourceTreeHistoryDialogueContent />,
                     });
                 }),
                 createLoadDefaultPDBItemMenuItem(loadDefaultPdbFile),

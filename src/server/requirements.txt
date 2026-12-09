@@ -3,5 +3,5 @@ pydantic==2.14.2
 result==0.17.0
 uvicorn==0.54.0
 websockets==17.4
-volsegtools==0.3.1
+volsegtools==0.3.3
 appdirs==1.4.4
