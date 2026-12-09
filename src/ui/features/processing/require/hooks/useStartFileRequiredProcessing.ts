@@ -134,6 +134,7 @@ export function useStartFileRequiredProcessing() {
                                     ? "Segmentation"
                                     : "Volume",
                                 relativePath,
+                                asset.extension,
                             );
                         }
                     }

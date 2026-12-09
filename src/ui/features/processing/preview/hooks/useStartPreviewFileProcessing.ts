@@ -31,6 +31,7 @@ export function useStartPreviewFileProcessing() {
             asset: ManagedAsset,
             assetType: "Volume" | "Segmentation",
             relativePath: string,
+            extensionForPreviewSettings?: string,
         ) => {
             if (!checkOffersProcessing(asset.extension)) {
                 loggerUi.warn(
@@ -40,7 +41,7 @@ export function useStartPreviewFileProcessing() {
             }
 
             const previewSettings = getPerFormatProcessingSettings(
-                asset.extension,
+                extensionForPreviewSettings ?? asset.extension,
             ).previewProcessing;
             const serializer = previewSettings.serializatorType;
 
