@@ -308,10 +308,8 @@ async function continueExportAfterProcessing(
 
     // Pick the processed file matching the chosen target resolution for each asset.
     // TODO: make it clean function
-    const processedFilesByAsset = await collectProcessedFilesByAssetId(
-        jobResults,
-        assetsArray,
-    );
+    const { processedFilesByAssetId, newManagedAssetsSet } =
+        await collectProcessedFilesByAssetId(jobResults, assetsArray);
 
     // Update assets array as collectProcessedFilesByAssetId is not clean and updated managed assets.
     assetsArray = Array.from(useManagedAssetsStore.getState().assets.values());
@@ -329,7 +327,7 @@ async function continueExportAfterProcessing(
             ...snapshot,
             root: substituteAssetDownloadsInNode(
                 snapshot.root,
-                processedFilesByAsset,
+                processedFilesByAssetId,
                 assetsArray,
             ),
         })),
@@ -361,6 +359,12 @@ async function continueExportAfterProcessing(
         loggerUi.error(result.error.message);
     }
 
+    // Remove export assets from managers.
+    for (const asset of newManagedAssetsSet) {
+        useManagedAssetsStore.getState().removeAsset(asset.asset.url);
+        await useFileMappingsStore.getState().removeMapping(asset.id);
+    }
+
     exportState.resetExport();
 }
 
@@ -371,16 +375,20 @@ async function continueExportAfterProcessing(
  *
  * @param jobResults map of processing job ID -> result paths of processed files
  * @param assets list of managed assets
- * @returns map of managed asset ID -> chosen processed file
+ * @returns map of managed asset ID -> chosen processed file and set of newly created managed assets so caller can remove them from managers when needed
  */
 async function collectProcessedFilesByAssetId(
     jobResults: Map<ProcessingJobId, string[]>,
     assets: ManagedAsset[],
-): Promise<Map<AssetId, AssetId>> {
+): Promise<{
+    processedFilesByAssetId: Map<AssetId, AssetId>;
+    newManagedAssetsSet: Set<ManagedAsset>;
+}> {
     const exportState = useExportStore.getState();
     const targetResolution = exportState.targetResolution ?? "high";
 
     const processedFilesByAssetId = new Map<AssetId, AssetId>();
+    const newManagedAssetsSet = new Set<ManagedAsset>();
     for (const [jobId, resultPaths] of jobResults) {
         const assetId = exportState.jobIdAssetIds.get(jobId);
 
@@ -469,13 +477,25 @@ async function collectProcessedFilesByAssetId(
 
         if (!newManagedAsset) {
             pushWarningNotification(
-                `New asset for export processing file "${chosenFile.name}" could not be created.`,
+                `New asset (with name "${replaceFileExtension(
+                    managedAsset.name,
+                    chosenFile.extension,
+                )}") for export processing file "${
+                    chosenFile.name
+                }" could not be created, as it is duplicated name!`,
             );
             loggerUi.warn(
-                `New asset for export processing file <${chosenFile.name}> could not be created.`,
+                `New asset <with name "${replaceFileExtension(
+                    managedAsset.name,
+                    chosenFile.extension,
+                )}"> for export processing file <${
+                    chosenFile.name
+                }> could not be created, as it is duplicated name!`,
             );
             continue;
         }
+
+        newManagedAssetsSet.add(newManagedAsset);
 
         useFileMappingsStore
             .getState()
@@ -484,7 +504,7 @@ async function collectProcessedFilesByAssetId(
         processedFilesByAssetId.set(managedAsset.id, newManagedAsset.id);
     }
 
-    return processedFilesByAssetId;
+    return { processedFilesByAssetId, newManagedAssetsSet };
 }
 
 /**
