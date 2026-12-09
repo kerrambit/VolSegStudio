@@ -56,7 +56,7 @@ export interface ExportDialogueResultType {
     filename: string;
 
     /**
-     * Resolution level of the processed volume embedded into the story export.
+     * Resolution level of the processed volumes and segmentations embedded into the story export.
      */
     targetResolution: ResolutionLevel;
 }
@@ -167,7 +167,6 @@ export function ExportDialogueContent({
         );
     const downsamplingStrategyOptions = getDownsamplingStrategyOptions();
 
-    // Resolution of the processed volume embedded into the story export.
     const [targetResolution, setTargetResolution] = useState<ResolutionLevel>(
         effectiveExportProcessing.resolution,
     );
@@ -250,9 +249,6 @@ export function ExportDialogueContent({
                                 : effectiveVolumeDownsamplingStrategy}
                         </List.Item>
                         <List.Item>
-                            <b>Embedded resolution:</b> {targetResolution}
-                        </List.Item>
-                        <List.Item>
                             <b>Format:</b> <code>{effectiveSerializer}</code>
                         </List.Item>
                     </List>
@@ -288,11 +284,16 @@ export function ExportDialogueContent({
                 </Text>
                 <List size="sm" spacing={4}>
                     <List.Item>
-                        <b>Bundling:</b> MVSX archive, ready to be opened directly in the
-                        viewer.
+                        <b>Embedded resolution:</b> {targetResolution} (volumes and
+                        segmentations)
                     </List.Item>
                     <List.Item>
-                        <b>Saved into:</b> <code>{`${outputPath}/${filename}.mvsx`}</code>
+                        <b>Bundling:</b> MVSJ, or MVSX archive, ready to be opened
+                        directly in the viewer.
+                    </List.Item>
+                    <List.Item>
+                        <b>Saved into:</b>{" "}
+                        <code>{`${outputPath}/${filename}.mvs{j/x}`}</code>
                     </List.Item>
                 </List>
             </div>
@@ -314,17 +315,10 @@ export function ExportDialogueContent({
                     </Text>
                     <List size="sm" spacing={4}>
                         {showAdvancedExportOptions ? (
-                            <>
-                                <List.Item>
-                                    <b>Downsampling strategy:</b> the algorithm used to
-                                    downsample the volume.
-                                </List.Item>
-                                <List.Item>
-                                    <b>Volume resolution:</b> which processed resolution
-                                    level is embedded into the story. If it is not
-                                    available, the closest one is used.
-                                </List.Item>
-                            </>
+                            <List.Item>
+                                <b>Downsampling strategy:</b> the algorithm used to
+                                downsample the volume.
+                            </List.Item>
                         ) : (
                             <List.Item>
                                 <b>Downsampling strength:</b> the stronger the
@@ -368,11 +362,16 @@ export function ExportDialogueContent({
                 </Text>
                 <List size="sm" spacing={4}>
                     <List.Item>
+                        <b>Embedded resolution:</b> which processed resolution level is
+                        embedded into the story, for volumes and segmentations alike. If
+                        it is not available, the closest one is used.
+                    </List.Item>
+                    <List.Item>
                         <b>Output folder:</b> where the final export is saved.
                     </List.Item>
                     <List.Item>
-                        <b>Filename:</b> name of the exported <code>.mvsx</code> file,
-                        defaults to the story title.
+                        <b>Filename:</b> name of the exported file, defaults to the story
+                        title.
                     </List.Item>
                 </List>
             </div>
@@ -459,44 +458,23 @@ export function ExportDialogueContent({
                                     </div>
 
                                     {showAdvancedExportOptions ? (
-                                        <>
-                                            {/* All downsampling strategies, shown directly. */}
-                                            <Select
-                                                label="Volume downsampling strategy:"
-                                                data={downsamplingStrategyOptions}
-                                                value={volumeDownsamplingStrategy}
-                                                allowDeselect={false}
-                                                onChange={(value) =>
-                                                    setVolumeDownsamplingStrategy(
-                                                        value as DownsamplingStrategy,
-                                                    )
-                                                }
-                                                placeholder="Select a strategy..."
-                                                size="sm"
-                                                comboboxProps={{
-                                                    withinPortal: true,
-                                                    zIndex: 10000,
-                                                }}
-                                            />
-
-                                            <Select
-                                                label="Volume resolution:"
-                                                data={resolutionLevelOptions}
-                                                value={targetResolution}
-                                                allowDeselect={false}
-                                                onChange={(value) =>
-                                                    setTargetResolution(
-                                                        value as ResolutionLevel,
-                                                    )
-                                                }
-                                                placeholder="Select a resolution..."
-                                                size="sm"
-                                                comboboxProps={{
-                                                    withinPortal: true,
-                                                    zIndex: 10000,
-                                                }}
-                                            />
-                                        </>
+                                        <Select
+                                            label="Volume downsampling strategy:"
+                                            data={downsamplingStrategyOptions}
+                                            value={volumeDownsamplingStrategy}
+                                            allowDeselect={false}
+                                            onChange={(value) =>
+                                                setVolumeDownsamplingStrategy(
+                                                    value as DownsamplingStrategy,
+                                                )
+                                            }
+                                            placeholder="Select a strategy..."
+                                            size="sm"
+                                            comboboxProps={{
+                                                withinPortal: true,
+                                                zIndex: 10000,
+                                            }}
+                                        />
                                     ) : (
                                         <div
                                             style={{
@@ -696,6 +674,35 @@ export function ExportDialogueContent({
                                     )}
                                 </div>
                             </Collapse>
+                        </div>
+                    )}
+
+                    {/* Embedded resolution block. */}
+                    {showAdvancedExportOptions && (
+                        <div
+                            style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: ".25em",
+                            }}
+                        >
+                            <Text size="lg">Embedded resolution</Text>
+
+                            <Select
+                                label="Embedded resolution:"
+                                data={resolutionLevelOptions}
+                                value={targetResolution}
+                                allowDeselect={false}
+                                onChange={(value) =>
+                                    setTargetResolution(value as ResolutionLevel)
+                                }
+                                placeholder="Select a resolution..."
+                                size="sm"
+                                comboboxProps={{
+                                    withinPortal: true,
+                                    zIndex: 10000,
+                                }}
+                            />
                         </div>
                     )}
 
